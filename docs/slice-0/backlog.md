@@ -16,7 +16,7 @@ Los archivos y estados de cada ADR se centralizan en [docs/adrs/README.md](../ad
 
 | Estado | ID | Tarea | Ejecución | Depende de | Entregable / Alcance clave |
 | :---: | --- | --- | --- | --- | --- |
-| [ ] | **T0.1** | Redactar y aprobar **ADR-001** (Arquitectura general y límites de capas) | Secuencial | — | Forma de la app, dominio puro desacoplado, organización por *vertical slices* y reglas de dependencia. |
+| [x] | **T0.1** | Redactar y aprobar **ADR-001** (Arquitectura general y límites de capas) | Secuencial | — | Forma de la app, dominio puro desacoplado, organización por *vertical slices* y reglas de dependencia. |
 | [ ] | **T0.2** | Redactar y aprobar **ADR-002** (Stack tecnológico y plataforma de cliente) | Secuencial *(acoplada a T0.1)* | T0.1 | Lenguaje, framework móvil y formato de ejecución pensando en productividad con IA y futuro *drag-and-drop*. |
 | [ ] | **T0.3** | Redactar y aprobar **ADR-003** (Persistencia y diseño del almacenamiento) | Paralelizable *(Carril A)* | T0.1, T0.2 | Motor de BD, esquema 1:N, ingredientes estructurados y distinción interna menú vs. ítems libres. |
 | [ ] | **T0.4** | Redactar y aprobar **ADR-004** (Sincronización en tiempo real, concurrencia y camino a *offline-first*) | Secuencial en Carril A | T0.3 | Mecanismo de sync casi inmediato, tachado concurrente sin colisiones y compatibilidad con PH-9 (Slice 2). |
