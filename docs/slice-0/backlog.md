@@ -12,6 +12,8 @@ Mapa maestro de tareas, estados, dependencias y ventanas de paralelismo del **Sl
 
 ## Fase 0: Arquitectura (ADRs), Especificación Técnica y Arranque
 
+Los archivos y estados de cada ADR se centralizan en [docs/adrs/README.md](../adrs/README.md) usando la plantilla [_template.md](../adrs/_template.md).
+
 | Estado | ID | Tarea | Ejecución | Depende de | Entregable / Alcance clave |
 | :---: | --- | --- | --- | --- | --- |
 | [ ] | **T0.1** | Redactar y aprobar **ADR-001** (Arquitectura general y límites de capas) | Secuencial | — | Forma de la app, dominio puro desacoplado, organización por *vertical slices* y reglas de dependencia. |

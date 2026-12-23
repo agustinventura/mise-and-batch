@@ -318,7 +318,7 @@ El Slice 0 se considera listo para iniciar el *dogfooding* (Hito 0.4) únicament
 
 ### 7.3. Índice Exhaustivo de ADRs Requeridos antes de la Especificación Técnica
 
-Antes de bajar este documento a una especificación técnica detallada y comenzar la implementación, se deberán redactar y aprobar en el repositorio los siguientes **Registros de Decisiones de Arquitectura (ADRs)**. Cada ADR analiza alternativas, fija una decisión explícita y documenta sus implicaciones para el Slice 0 y los slices futuros:
+Antes de bajar este documento a una especificación técnica detallada y comenzar la implementación, se deberán redactar y aprobar en el repositorio los siguientes **Registros de Decisiones de Arquitectura (ADRs)**. El seguimiento de su estado y enlaces vive en [docs/adrs/README.md](../adrs/README.md). Cada ADR analiza alternativas, fija una decisión explícita y documenta sus implicaciones para el Slice 0 y los slices futuros:
 
 | ID | Título del ADR | Qué debe analizar y decidir | Por qué es crítico antes de la Especificación Técnica |
 | :---- | :---- | :---- | :---- |
