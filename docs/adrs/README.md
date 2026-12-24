@@ -9,7 +9,7 @@ La definición detallada de lo que debe analizar cada ADR del Slice 0 está en [
 | ID | Título | Tarea | Depende de | Estado | Archivo |
 | --- | --- | --- | --- | --- | --- |
 | **ADR-001** | Arquitectura general y límites de capas | T0.1 | — | Aprobado | [ADR-001](ADR-001-arquitectura-general-y-limites-de-capas.md) |
-| **ADR-002** | Stack tecnológico y plataforma de cliente | T0.2 | ADR-001 | Pendiente | — |
+| **ADR-002** | Stack tecnológico y plataforma de cliente | T0.2 | ADR-001 | Aprobado | [ADR-002](ADR-002-stack-tecnologico-y-plataforma-de-cliente.md) |
 | **ADR-003** | Persistencia y diseño del almacenamiento | T0.3 | ADR-001, ADR-002 | Pendiente | — |
 | **ADR-004** | Sincronización en tiempo real, concurrencia y camino a *offline-first* | T0.4 | ADR-003 | Pendiente | — |
 | **ADR-005** | Arquitectura de presentación, navegación y gestión de estado | T0.5 | ADR-001, ADR-002 | Pendiente | — |
