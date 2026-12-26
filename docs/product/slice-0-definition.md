@@ -16,7 +16,7 @@ Poner en uso real en casa (*dogfooding*) el bucle completo **Receta → Menú Se
 | :---- | :---- | :---- |
 | **Acceso y hogar** | **Un hogar con capacidad para múltiples adultos (relación 1:N) inicializado con dos perfiles fijos preconfigurados y un selector rápido de perfil.** | **Registro, inicio de sesión e invitaciones por enlace mágico PH-7 (Slice 3).** |
 | **Catálogo de recetas** | **Crear, consultar, editar y eliminar recetas con título, ingredientes estructurados en 7 unidades canónicas e instrucciones en texto libre; bloqueo de edición y borrado mientras la receta esté en uso en el menú activo.** | **Otros campos opcionales avanzados como notas o etiquetas (Slice 1); diccionario y autocompletado PH-2 (Slice 1); diálogo de propagación al editar o borrar recetas PH-1 (Slice 2).** |
-| **Planificación semanal** | **Menú único activo de 7 días (lunes a domingo) con 4 franjas diarias, asignación por toque, apilado de múltiples recetas por hueco (PH-10), multiplicadores (0,5x, 1x, 2x) y etiqueta opcional de miembro.** | **Horizontes flexibles de 14 días o personalizados, bandeja inferior con arrastrar y soltar PH-3 y repetición rápida PH-4 (Slice 1); menú de ejemplo inicial (Slice 3).** |
+| **Planificación semanal** | **Menú único activo de 7 días (lunes a domingo) con 4 franjas diarias, asignación por toque, apilado de múltiples recetas por hueco (PH-10), multiplicadores (0,5x, 1x, 2x) y asignación explícita N:M a uno o más miembros (por defecto todos los miembros del hogar).** | **Horizontes flexibles de 14 días o personalizados, bandeja inferior con arrastrar y soltar PH-3 y repetición rápida PH-4 (Slice 1); menú de ejemplo inicial (Slice 3).** |
 | **Lista y compra** | **Lista única y continua, consolidación con conversión métrica automática (g ↔ kg, ml ↔ l), convivencia sin error de magnitudes incompatibles, ajuste manual de cantidad en ítems pendientes del menú (gestión mínima de despensa), ítems libres manuales (PH-6), tachado compartido en tiempo real, regeneración parcial y limpieza de comprados al abrir un nuevo menú.** | **Pantalla intermedia de Revisión de Despensa (Slice 1); operación completa sin conexión PH-9, recálculo diferencial PH-5 y diagnósticos accionables de unidades (Slice 2).** |
 | **Aprendizaje y avisos** | **Observación directa en dos compras semanales reales y registro manual en Friction Log.** | **Notificaciones asíncronas PH-8, telemetría de activación y reporte integrado (Slice 3); analítica de abandono y retención longitudinal (Slice 4).** |
 
@@ -40,7 +40,7 @@ Para que el producto y el código hablen exactamente el mismo idioma desde el pr
 
 * **Hueco de Comida:** Cada una de las 28 celdas del menú semanal, resultado de combinar un día de la semana (lunes a domingo) con una de las 4 franjas diarias (**Desayuno**, **Almuerzo**, **Merienda** y **Cena**). Un hueco puede estar vacío o contener varias recetas apiladas.
 
-* **Asignación de Plato:** Presencia concreta de una receta dentro de un hueco del menú. Incluye la referencia a la receta, el **multiplicador** elegido sobre la receta base (**0,5x** media receta, **1x** ración base o **2x** lote doble) y, de forma opcional, el miembro concreto del hogar al que corresponde ese plato (si no se asigna ninguno, se entiende compartido por el hogar).
+* **Asignación de Plato:** Presencia concreta de una receta dentro de un hueco del menú. Incluye la referencia a la receta, el **multiplicador** elegido sobre la receta base (**0,5x** media receta, **1x** ración base o **2x** lote doble) y la relación explícita **N:M** con el conjunto no vacío (`1..N`) de **miembros** del hogar a los que corresponde ese plato (cuando el plato es compartido por toda la casa, se asocia a todos los miembros del hogar).
 
 * **Lista de la Compra Única:** Lista continua del hogar donde conviven los productos pendientes de comprar y los ya tachados durante el ciclo en curso. No se crea una lista nueva por cada semana; evoluciona de forma continua entre ciclos.
 
@@ -58,7 +58,7 @@ Para que el producto y el código hablen exactamente el mismo idioma desde el pr
 
 * Una **Receta** asignada a uno o más huecos del menú activo queda protegida frente a edición y eliminación hasta que se retire de todos esos huecos.
 
-* Un **Hueco** puede contener cero, una o varias **Asignaciones de Plato**, pudiendo incluso repetirse una misma receta en el mismo hueco (por ejemplo, una ración para un miembro y media para otro).
+* Un **Hueco** puede contener cero, una o varias **Asignaciones de Plato**, pudiendo incluso repetirse una misma receta en el mismo hueco (por ejemplo, una ración para un miembro y media para otro). Toda **Asignación de Plato** debe estar asociada al menos a un **Miembro** del hogar (`1..N`).
 
 * En la **Lista de la Compra Única**, cada línea tiene exactamente un estado (**pendiente** o **comprado**) y exactamente un origen (**procedente del menú** o **ítem libre manual**).
 
@@ -174,9 +174,9 @@ Cada caso de uso describe una acción completa del usuario en lenguaje de negoci
 
 ### CU-04: Asignar y apilar recetas en el tablero semanal (PH-10)
 
-**Descripción:** Permite planificar cualquiera de los 28 huecos de la semana asignando una o varias recetas coexistentes, eligiendo su multiplicador y, si se desea, indicando el miembro al que va dirigido ese plato.
+**Descripción:** Permite planificar cualquiera de los 28 huecos de la semana asignando una o varias recetas coexistentes, eligiendo su multiplicador y el conjunto no vacío (`1..N`) de miembros al que va dirigido ese plato (por defecto todos los miembros del hogar = plato compartido).
 
-* **Escenario 4.1 — Asignación básica con multiplicador por defecto:** *Dado* que el hueco "Lunes — Almuerzo" está vacío, *cuando* el usuario pulsa añadir, selecciona "Lentejas" con multiplicador 1x y sin etiqueta de miembro, *entonces* la receta aparece asignada en "Lunes — Almuerzo" como plato compartido de ración base.
+* **Escenario 4.1 — Asignación básica compartida con multiplicador por defecto:** *Dado* que el hueco "Lunes — Almuerzo" está vacío, *cuando* el usuario pulsa añadir y selecciona "Lentejas" con multiplicador 1x manteniendo seleccionados todos los miembros del hogar, *entonces* la receta aparece asignada en "Lunes — Almuerzo" como plato compartido de ración base vinculado a todos los miembros del hogar.
 
 * **Escenario 4.2 — Apilado de platos distintos en un mismo hueco:** *Dado* que "Martes — Desayuno" ya contiene "Tostada de aguacate (1x)" etiquetada para Miembro A, *cuando* se añade "Cereales con leche (0,5x)" etiquetada para Miembro B en ese mismo hueco, *entonces* ambas recetas coexisten apiladas en "Martes — Desayuno" con su multiplicador y etiqueta correspondientes sin sobrescribirse.
 
@@ -278,7 +278,7 @@ La experiencia del Slice 0 se articula en **cuatro vistas mínimas**, accesibles
 
 * **Propósito:** Componer el menú semanal entre los miembros del hogar sin gestos complejos.
 
-* **Qué ve y hace el usuario:** Recorre los 7 días (lunes a domingo) mediante una lista vertical por días o selector superior por día, mostrando las 4 franjas (Desayuno, Almuerzo, Merienda, Cena) apiladas. Cada hueco enseña los platos asignados con su multiplicador (0,5x, 1x, 2x) y etiqueta opcional de miembro, una acción directa para retirar cada plato y un botón "+" para añadir otro plato abriendo un selector rápido del catálogo. Dispone de dos acciones principales claras: **"Generar lista"** (o regenerar) y **"Nuevo menú"** (con confirmación).
+* **Qué ve y hace el usuario:** Recorre los 7 días (lunes a domingo) mediante una lista vertical por días o selector superior por día, mostrando las 4 franjas (Desayuno, Almuerzo, Merienda, Cena) apiladas. Cada hueco enseña los platos asignados con su multiplicador (0,5x, 1x, 2x) y los miembros asignados (mostrándose como compartido si incluye a todos los miembros del hogar), una acción directa para retirar cada plato y un botón "+" para añadir otro plato abriendo un selector rápido del catálogo. Dispone de dos acciones principales claras: **"Generar lista"** (o regenerar) y **"Nuevo menú"** (con confirmación).
 
 * **Relación con el dominio:** Conecta con *Menú Semanal Activo*, *Hueco de Comida*, *Asignación de Plato*, *Receta* y *Miembro*.
 

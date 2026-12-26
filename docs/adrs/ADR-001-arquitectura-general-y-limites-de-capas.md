@@ -171,7 +171,7 @@ flowchart LR
 1. **`shared`:** primitivos transversales de dominio (`CanonicalUnit`, `Quantity`, formateo de hasta 2 decimales limpios sin redondeo al alza, errores base) y tema/componentes visuales genéricos (en su subcapa de presentación). No depende de ningún módulo funcional.
 2. **`household`:** `Household`, `Member` (cardinalidad `1:N`) y gestión del perfil activo en el dispositivo (`CU-01`).
 3. **`recipes`:** catálogo de `Recipe` e ingredientes estructurados (`CU-02`, `CU-03`). Para comprobar si una receta está asignada al menú activo (`CU-03.3`) **sin crear dependencia circular con `weekly_menu`**, `recipes/domain` define el puerto estrecho `RecipeUsageQueryPort` y `weekly_menu` (o el ensamblaje en `app`) aporta su implementación.
-4. **`weekly_menu`:** `ActiveWeeklyMenu` (7 días × 4 franjas = 28 huecos), `DishAssignment` apilable (`PH-10`), `Multiplier` (`0,5x`, `1x`, `2x`) y etiqueta opcional de miembro (`CU-04`, `CU-05`).
+4. **`weekly_menu`:** `ActiveWeeklyMenu` (7 días × 4 franjas = 28 huecos), `DishAssignment` apilable (`PH-10`), `Multiplier` (`0,5x`, `1x`, `2x`) y relación explícita `N:M` con `1..N` miembros (`CU-04`, `CU-05`).
 5. **`shopping_list`:** `ShoppingList` única y continua, diferenciación interna `MenuShoppingItem` vs. `FreeShoppingItem` (`PH-6`), `ConsolidationEngine`, tachado concurrente, ajuste manual de cantidades (`CU-06`, `CU-07`, `CU-08`, `CU-10`) y coordinación de cierre de ciclo (`CU-09`).
 
 Para evitar asimetrías o acoplamientos ocultos, todos los módulos se rigen por **dos reglas simétricas**:
@@ -201,7 +201,7 @@ classDiagram
         +MealSlot slot
         +RecipeId recipeId
         +Multiplier multiplier
-        +MemberId assignedMemberId
+        +Set~MemberId~ assignedMemberIds
     }
     class ShoppingList {
         +HouseholdId householdId
@@ -216,7 +216,7 @@ classDiagram
     ActiveWeeklyMenu *-- DishAssignment : contiene 0..N
     Recipe ..> Household : ID tipado (HouseholdId)
     DishAssignment ..> Recipe : ID tipado (RecipeId)
-    DishAssignment ..> Household : ID tipado opcional (MemberId)
+    DishAssignment ..> Household : IDs tipados 1..N (MemberId)
     ShoppingList ..> Household : ID tipado (HouseholdId)
     ConsolidationEngine --> ActiveWeeklyMenu : recibe entidad completa
     ConsolidationEngine --> Recipe : recibe entidades completas
