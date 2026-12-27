@@ -131,6 +131,7 @@ mise-and-batch/
 ├── .github/workflows/
 │   ├── fast-verify.yml
 │   └── integration-e2e.yml
+├── README.md
 ├── AGENTS.md
 ├── mise.toml
 ├── pubspec.yaml
@@ -1437,14 +1438,16 @@ config/key.properties
 1. **`fast-verify.yml`** (en cada `push` y `pull_request`): configura `mise`, ejecuta `flutter pub get`, `dart format --output=none --set-exit-if-changed .`, `dart analyze --fatal-infos --fatal-warnings` y `flutter test --exclude-tags integration`.
 2. **`integration-e2e.yml`** (en `pull_request` y `push` a `main`): configura `mise`, levanta `supabase start` en runner Linux con Docker, ejecuta `scripts/setup_local_env.sh`, corre `flutter test --tags integration` y ejecuta `flutter test integration_test/` sobre emulador Android con aceleración KVM. **Cero secretos de Supabase Cloud y cero `upload-artifact` de `.apk`.**
 
-### 8.3. Contrato de `AGENTS.md` (raíz del repositorio, máximo 80 líneas)
+### 8.3. Contrato de `README.md` y `AGENTS.md` (raíz del repositorio)
 
-Creado en `T0.12` siguiendo [ADR-010](../adrs/ADR-010-estructura-del-repositorio-y-flujo-de-trabajo-asistido-con-ia.md):
+Ambos se crean en `T0.12` siguiendo [ADR-010](../adrs/ADR-010-estructura-del-repositorio-y-flujo-de-trabajo-asistido-con-ia.md):
 
-1. Índice de fuentes de verdad (enlaces a `slice-0-definition.md`, `docs/adrs/README.md`, `tech-spec.md`, `backlog.md` y `docs/slice-0/tasks/`).
-2. Mapa en 6 líneas del DAG modular y capas (`lib/src/` y `lib/app/`).
-3. Lista compacta de guardrails negativos del Slice 0 (sección 1.2).
-4. Comandos exactos de verificación (sección 7.5) y regla de escalado si un carril paralelo necesita tocar archivos fuera de su *file ownership*.
+- **`README.md` (puerta de entrada humana del proyecto):** presenta qué es **Mise and Batch**, estado del Slice 0, stack y arquitectura resumida, prerrequisitos locales (`mise`, Docker, Android SDK), guía de arranque local y ejecución de los 4 niveles de tests, flujo privado de compilación/despliegue del `.apk` (recordando la higiene de secretos en repo público) y enlaces directos a la documentación en `docs/`.
+- **`AGENTS.md` (máximo 80 líneas, índice para agentes de IA):**
+  1. Índice de fuentes de verdad (enlaces a `slice-0-definition.md`, `docs/adrs/README.md`, `tech-spec.md`, `backlog.md` y `docs/slice-0/tasks/`).
+  2. Mapa en 6 líneas del DAG modular y capas (`lib/src/` y `lib/app/`).
+  3. Lista compacta de guardrails negativos del Slice 0 (sección 1.2).
+  4. Comandos exactos de verificación (sección 7.5) y regla de escalado si un carril paralelo necesita tocar archivos fuera de su *file ownership*.
 
 ### 8.4. Mapa maestro de *file ownership* por tarea (`T0.12` y Fases 1–3)
 
@@ -1452,7 +1455,7 @@ Este mapa fija las rutas de escritura exactas que se copiarán en cada ficha *ju
 
 | Tarea | Modo / Rama | Rutas de escritura exclusivas (*File Ownership*) | Solo lectura / Bloqueado |
 | --- | --- | --- | --- |
-| **`T0.12`** | Secuencial (`main`) | `AGENTS.md`, `mise.toml`, `pubspec.yaml`, `analysis_options.yaml`, `.gitignore`, `.github/workflows/`, `android/`, `config/*.example.json`, `supabase/`, `scripts/`, `lib/main.dart`, `lib/app/`, `lib/src/shared/`, `test/architecture/`, `test/helpers/gherkin_runner.dart`, `integration_test/app_smoke_test.dart`, `docs/slice-0/backlog.md` | `docs/product/`, `docs/adrs/` |
+| **`T0.12`** | Secuencial (`main`) | `README.md`, `AGENTS.md`, `mise.toml`, `pubspec.yaml`, `analysis_options.yaml`, `.gitignore`, `.github/workflows/`, `android/`, `config/*.example.json`, `supabase/`, `scripts/`, `lib/main.dart`, `lib/app/`, `lib/src/shared/`, `test/architecture/`, `test/helpers/gherkin_runner.dart`, `integration_test/app_smoke_test.dart`, `docs/slice-0/backlog.md` | `docs/product/`, `docs/adrs/` |
 | **`T1.1`** | Secuencial | `lib/src/{shared,household,recipes}/{domain,application}/`, `test/features/cu0{1,2,3}_*.feature`, `test/steps/{household,recipes}_steps.dart`, `test/unit/{shared,household,recipes}/`, `test/helpers/{fakes,contracts}/`, ficha + `backlog.md` | `lib/app/`, `supabase/`, `presentation/`, `infrastructure/` |
 | **`T1.2`** | Paralelo (`feat/t1.2-infra`) | `lib/src/{shared,household,recipes}/infrastructure/`, `supabase/migrations/`, `supabase/seed.sql`, `test/integration/{household,recipes}/` | `pubspec.yaml`, `lib/app/`, `domain/`, `application/`, `presentation/`, `backlog.md` |
 | **`T1.3`** | Paralelo (`feat/t1.3-ui`) | `lib/src/household/presentation/`, `test/widget/household/` | `pubspec.yaml`, `lib/app/`, `domain/`, `application/`, `infrastructure/`, `recipes/`, `backlog.md` |

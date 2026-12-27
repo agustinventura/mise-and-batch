@@ -50,6 +50,7 @@ El *scaffolding* de `T0.12` creará exactamente la siguiente disposición en la 
 ```text
 mise-and-batch/
 ├── .github/workflows/               # CI en dos niveles: fast-verify e integration-e2e (ADR-008)
+├── README.md                        # Portada del proyecto, setup local, tests y enlaces a docs/
 ├── AGENTS.md                        # Índice de contexto, comandos y guardrails negativos para IA
 ├── mise.toml                        # Versiones fijadas de herramientas y tareas locales (ADR-008)
 ├── pubspec.yaml                     # Único paquete Dart/Flutter del cliente (Opción A1)
@@ -155,6 +156,6 @@ flowchart LR
 
 ## 6. Criterios de verificación
 
-1. **Árbol canónico en `T0.12`:** el repositorio inicial contiene `AGENTS.md`, `pubspec.yaml` único, `android/` (sin `ios/`, `web/` ni `desktop/`), `config/*.example.json`, `supabase/`, `lib/app/`, `lib/src/`, `test/` e `integration_test/`, sin directorios vacíos con `.gitkeep` y con secretos reales excluidos en `.gitignore`.
+1. **Árbol canónico en `T0.12`:** el repositorio inicial contiene `README.md`, `AGENTS.md`, `pubspec.yaml` único, `android/` (sin `ios/`, `web/` ni `desktop/`), `config/*.example.json`, `supabase/`, `lib/app/`, `lib/src/`, `test/` e `integration_test/`, sin directorios vacíos con `.gitkeep` y con secretos reales excluidos en `.gitignore`.
 2. **Enrutamiento sin duplicación en `AGENTS.md`:** `AGENTS.md` ocupa `<= 80` líneas, enlaza a las fuentes de verdad sin copiar reglas de dominio y lista los comandos exactos de verificación y guardrails negativos del Slice 0.
 3. **Fichas y aislamiento verificados en Fases 1–3:** cada tarea de código cuenta con su ficha `docs/slice-0/tasks/T<fase>.<n>.md` con los 5 campos obligatorios, y `git diff --name-only` en cada rama paralela (`feat/tX.2-*`, `feat/tX.3-*`, `feat/tX.4-*`) toca exclusivamente las rutas autorizadas en la tabla de la sección 3.3.
