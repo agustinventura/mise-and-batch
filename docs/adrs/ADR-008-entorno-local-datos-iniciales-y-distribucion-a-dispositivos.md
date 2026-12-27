@@ -56,7 +56,7 @@ Adoptamos **Opción A1 + Opción B1 + Opción C1**: fijar el toolchain con **`mi
 
 ```mermaid
 flowchart LR
-    MISE["mise.toml (flutter stable, java 17, supabase CLI)"]
+    MISE["mise.toml (flutter stable, java 21, supabase CLI)"]
 
     subgraph LocalCI["Entorno Local y GitHub Actions CI (Efímero)"]
         MIG["supabase/migrations/*.sql (DDL puro, 0 datos)"]
@@ -84,7 +84,7 @@ flowchart LR
 ### 3.1. Entorno local con mise, tubería CI en dos niveles y salud de Cloud
 
 1. **Toolchain fijado en `mise.toml` (raíz del repositorio):**
-   - Declara versiones exactas de `flutter` (canal `stable`), `java` (`temurin-17`, requerido por Android Gradle Plugin) y `supabase` CLI, ejecutándose sobre `mise` y `Docker` ya instalados en Linux.
+   - Declara versiones exactas de `flutter` (canal `stable`), `java` (`temurin-21`, LTS compatible con Android Gradle Plugin y plugins Flutter) y `supabase` CLI, ejecutándose sobre `mise` y `Docker` ya instalados en Linux.
    - El host local aporta Android SDK (`platform-tools`, `build-tools`, imagen de sistema `x86_64` API 34+) y un AVD con aceleración KVM para `integration_test/` ([ADR-007](ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-de-calidad.md)).
 2. **Tubería de GitHub Actions CI sobria y 100 % desconectada de Cloud:**
    - **Nivel rápido (`fast-verify`, en cada `push` y `pull_request`):** instala toolchain con `mise`, verifica `dart format --output=none --set-exit-if-changed .`, `dart analyze --fatal-infos --fatal-warnings` y `flutter test --exclude-tags integration` (Niveles 1–2 + reglas `G1`–`G5`). Sin Docker ni emulador.
@@ -145,7 +145,7 @@ flowchart LR
 
 El cumplimiento de este ADR se comprobará en `docs/slice-0/tech-spec.md` (`T0.11`) y en el *scaffolding* (`T0.12`):
 
-1. **Toolchain declarativo operativo:** `mise install` en la raíz deja disponibles las versiones fijadas de `flutter`, `java` (17) y `supabase`, y `supabase db reset` levanta las 7 tablas + `supabase/seed.sql` sin pasos manuales.
+1. **Toolchain declarativo operativo:** `mise install` en la raíz deja disponibles las versiones fijadas de `flutter`, `java` (21) y `supabase`, y `supabase db reset` levanta las 7 tablas + `supabase/seed.sql` sin pasos manuales.
 2. **Separación DDL / Seed e idempotencia:** `supabase/migrations/` no contiene `INSERT` de hogares ni cuentas; ejecutar dos veces el *seed* local o `scripts/seed_cloud_household.sh` no duplica miembros ni altera recetas, asignaciones o ítems de compra existentes.
 3. **Aislamiento de secretos y artefactos en repo público:** `.gitignore` excluye `config/*.json` (salvo `*.example.json`), `config/*.jks` y `config/key.properties`; ningún workflow de `.github/workflows/` referencia secretos de Supabase Cloud ni ejecuta `upload-artifact` / *release* de `.apk` con credenciales inyectadas.
 4. **Tubería CI en dos niveles en verde:** `fast-verify` ejecuta formato, análisis estático y Niveles 1–2, mientras `integration-e2e` supera Nivel 3 y Nivel 4 (`integration_test/`) contra `supabase start` efímero.

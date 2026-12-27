@@ -41,7 +41,7 @@ Ante cualquier duda o divergencia durante la implementación, prevalece el sigui
 
 ### 2.1. Toolchain declarativo (`mise.toml`) y configuración Android
 
-- **`mise.toml` (raíz):** fija las versiones exactas del canal `stable` de `flutter` (3.x con Dart 3.x), `java = "temurin-17"` (requerido por Android Gradle Plugin) y `supabase` CLI ([ADR-008](../adrs/ADR-008-entorno-local-datos-iniciales-y-distribucion-a-dispositivos.md)).
+- **`mise.toml` (raíz):** fija las versiones exactas del canal `stable` de `flutter` (3.x con Dart 3.x), `java = "temurin-21"` (LTS compatible con Android Gradle Plugin y plugins Flutter) y `supabase` CLI ([ADR-008](../adrs/ADR-008-entorno-local-datos-iniciales-y-distribucion-a-dispositivos.md)).
 - **Target Android único ([ADR-002](../adrs/ADR-002-stack-tecnologico-y-plataforma-de-cliente.md)):**
   - `minSdk = 26` (Android 8.0+), `targetSdk` y `compileSdk` vigentes del SDK `stable` de Flutter.
   - Orientación fija en vertical (*portrait*) mediante `SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp])` en el arranque y `android:screenOrientation="portrait"` en `AndroidManifest.xml`.
