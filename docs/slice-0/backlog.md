@@ -26,7 +26,7 @@ Los archivos y estados de cada ADR se centralizan en [docs/adrs/README.md](../ad
 | [x] | **T0.8** | Redactar y aprobar **ADR-009** (Manejo de errores, validaciones y diagnóstico mínimo) | Paralelizable *(Carril E)* | T0.1, T0.2 | Propagación uniforme de errores de dominio/red hacia UI y registro técnico básico (sin telemetría de producto). |
 | [x] | **T0.9** | Redactar y aprobar **ADR-008** (Entorno local, *seed* y distribución a dispositivos) | Paralelizable *(Oleada 3)* | T0.2, T0.3, T0.6 | Flujo local, *seed* idempotente de hogar 1:N + 2 perfiles fijos y canal de despliegue rápido a los 2 móviles. |
 | [x] | **T0.10** | Redactar y aprobar **ADR-010** (Estructura del repo y flujo asistido con IA) | Paralelizable *(Oleada 3)* | T0.1, T0.2, T0.7 | Árbol de carpetas, contexto/guardrails para agentes (evitar *scope creep*), commits e integración por micro-hito. |
-| [ ] | **T0.11** | Redactar la **Especificación Técnica del Slice 0** (`tech-spec.md`) | Secuencial | T0.1–T0.10 | Contratos de dominio, esquema físico exacto, contratos de sync, especificación de las 4 vistas y mapeo BDD. |
+| [x] | **T0.11** | Redactar la **Especificación Técnica del Slice 0** ([tech-spec.md](tech-spec.md)) | Secuencial | T0.1–T0.10 | Contratos de dominio, esquema físico exacto, contratos de sync, especificación de las 4 vistas y mapeo BDD. |
 | [ ] | **T0.12** | **Scaffolding del repositorio, guardrails de CI y despliegue base ("Hello World" en 2 móviles)** | Secuencial *(solapable al cierre de T0.11)* | T0.9, T0.10, T0.11 | Estructura base, suite de tests y linters en verde, verificación de arquitectura y pipeline de instalación en ambos móviles. |
 
 ## Fase 1: Hito 0.1 — Cimientos 1:N y Catálogo Mínimo (CU-01, CU-02, CU-03 parcial)
