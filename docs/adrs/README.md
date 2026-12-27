@@ -15,6 +15,6 @@ La definición detallada de lo que debe analizar cada ADR del Slice 0 está en [
 | **ADR-005** | Arquitectura de presentación, navegación y gestión de estado | T0.5 | ADR-001, ADR-002 | Aprobado | [ADR-005](ADR-005-arquitectura-de-presentacion-navegacion-y-gestion-de-estado.md) |
 | **ADR-006** | Modelo de acceso de *dogfooding* y preparación para autenticación (PH-7) | T0.6 | ADR-001, ADR-003 *(alineación)* | Aprobado | [ADR-006](ADR-006-modelo-de-acceso-de-dogfooding-y-preparacion-para-autenticacion.md) |
 | **ADR-007** | Estrategia de pruebas (BDD, TDD) y guardrails de calidad | T0.7 | ADR-001, ADR-002 | Aprobado | [ADR-007](ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-de-calidad.md) |
-| **ADR-008** | Entorno local, datos iniciales (*seed*) y distribución a dispositivos | T0.9 | ADR-002, ADR-003, ADR-006 | Pendiente | — |
+| **ADR-008** | Entorno local, datos iniciales (*seed*) y distribución a dispositivos | T0.9 | ADR-002, ADR-003, ADR-006 | Aprobado | [ADR-008](ADR-008-entorno-local-datos-iniciales-y-distribucion-a-dispositivos.md) |
 | **ADR-009** | Manejo de errores, validaciones y diagnóstico mínimo | T0.8 | ADR-001, ADR-002 | Aprobado | [ADR-009](ADR-009-manejo-de-errores-validaciones-y-diagnostico-minimo.md) |
-| **ADR-010** | Estructura del repositorio y flujo de trabajo asistido con IA | T0.10 | ADR-001, ADR-002, ADR-007 | Pendiente | — |
+| **ADR-010** | Estructura del repositorio y flujo de trabajo asistido con IA | T0.10 | ADR-001, ADR-002, ADR-007 | Aprobado | [ADR-010](ADR-010-estructura-del-repositorio-y-flujo-de-trabajo-asistido-con-ia.md) |
