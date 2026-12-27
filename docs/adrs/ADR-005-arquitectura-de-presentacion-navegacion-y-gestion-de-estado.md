@@ -117,7 +117,7 @@ Un widget raíz comprueba con un `if` si existe perfil activo para mostrar el se
 
 ### 2.4. Dimensión D: Persistencia local del perfil activo seleccionado (`CU-01`)
 
-- **Opción E1 — Puerto `ActiveProfileLocalStorePort` en `household/domain` + adaptador `shared_preferences` en `household/infrastructure` (Elegida):** almacena en el dispositivo únicamente el valor primitivo del `MemberId` activo bajo una clave local dedicada. La vista cruza ese `MemberId` con la lista reactiva `Household.members` (`1:N`) del hogar compartido.
+- **Opción E1 — Puerto `ActiveProfileStorePort` en `household/domain` + adaptador `shared_preferences` en `household/infrastructure` (Elegida):** almacena en el dispositivo únicamente el valor primitivo del `MemberId` activo bajo una clave local dedicada. La vista cruza ese `MemberId` con la lista reactiva `Household.members` (`1:N`) del hogar compartido.
   - *Pros:* cambio instantáneo entre Miembro A y Miembro B (`CU-01.2`), persistencia entre reinicios (`CU-01.1`), cero riesgo de pisar la identidad del otro teléfono ni tocar datos compartidos, y dependencia oficial ultraligera (`shared_preferences`) sustituible en tests por un doble en memoria de 10 líneas.
   - *Contras:* ninguno relevante para un único identificador escalar.
 - **Opción E2 — Guardar el perfil activo en memoria o en el registro remoto del hogar:** en memoria incumple `CU-01.1` al cerrar la app; en remoto rompe la operación multi-dispositivo (cambiar de perfil en el Móvil A cambiaría también el perfil del Móvil B).
@@ -136,7 +136,7 @@ Adoptamos la combinación **Opción A1 + Opción B1 + Opciones C1/D1 + Opción E
 1. **Gestión de estado y DI:** **`flutter_riverpod ^2.6.x` manual (fijado en la serie mayor 2.x, sin `riverpod_generator` ni `build_runner`)**, inyectando las implementaciones concretas de `infrastructure` exclusivamente mediante `ProviderScope(overrides: [...])` en la `Raíz de Composición` (`app`) para evitar que agentes de IA mezclen APIs de Riverpod 2.x (`AutoDisposeNotifier`) y 3.x.
 2. **Navegación y ergonomía:** **`go_router` manual (sin `go_router_builder`)** sobre un **Shell Material 3 vertical a una mano** con `NavigationBar` inferior de 3 destinos (**Menú Semanal**, **Lista de la Compra**, **Recetas**), selector superior de **Perfil Activo**, banner no intrusivo de estado de sincronización y puerta reactiva hacia el **Selector de Perfil** inicial.
 3. **Formularios y tablero `7x4`:** estado efímero inmutable controlado por `AutoDisposeNotifier` para el formulario dinámico de recetas (`CU-02`/`CU-03`) y exploración del tablero semanal mediante selector superior de días (`L`–`D`) sincronizado con lista vertical continua preparada para `PH-3`.
-4. **Perfil activo local (`CU-01`):** puerto `ActiveProfileLocalStorePort` en `household/domain` implementado en `household/infrastructure` con `shared_preferences` guardando únicamente el `MemberId` activo en ese dispositivo.
+4. **Perfil activo local (`CU-01`):** puerto `ActiveProfileStorePort` en `household/domain` implementado en `household/infrastructure` con `shared_preferences` guardando únicamente el `MemberId` activo en ese dispositivo.
 
 ### 3.1. Arquitectura reactiva e inyección de dependencias en la Raíz de Composición
 
@@ -148,11 +148,11 @@ flowchart TB
 
     subgraph Infra["Capa Infrastructure (Prohibida en Presentation)"]
         SYNC_REPO["Adaptadores BD y Sync Remoto (Recetas, Menú, Lista, Estado Red)"]
-        PREFS_ADAPTER["SharedPreferencesActiveProfileLocalStore (MemberId local)"]
+        PREFS_ADAPTER["SharedPreferencesActiveProfileStore (MemberId local)"]
     end
 
     subgraph Core["Núcleo Puro Dart 3 (Domain + Application)"]
-        PORTS["Puertos abstract interface class (Repositorios, RecipeUsageQueryPort, ActiveProfileLocalStorePort)"]
+        PORTS["Puertos abstract interface class (Repositorios, RecipeUsageQueryPort, ActiveProfileStorePort)"]
         USECASES["Casos de Uso Application (CU-01..CU-10 con orquestación)"]
     end
 
@@ -188,7 +188,7 @@ flowchart TB
 
 ```mermaid
 flowchart TD
-    START(["Arranque de la App"]) --> GUARD{"¿Existe MemberId válido en ActiveProfileLocalStorePort?"}
+    START(["Arranque de la App"]) --> GUARD{"¿Existe MemberId válido en ActiveProfileStorePort?"}
 
     GUARD -->|"No (Primer uso CU-01.1)"| V1["Vista 1: Selector de Perfil del Hogar (/profile-select)"]
     V1 -->|"Toque en Miembro (guarda MemberId local)"| SHELL
@@ -287,9 +287,9 @@ stateDiagram-v2
 Para cumplir `CU-01` respetando `ADR-001` y la cardinalidad `1:N` del hogar:
 
 1. **Contrato en `household/domain`:**
-   - Se define `abstract interface class ActiveProfileLocalStorePort` con operaciones asíncronas mínimas sobre `MemberId`: `readActiveMemberId()`, `writeActiveMemberId(MemberId id)` y `clearActiveMemberId()`.
+   - Se define `abstract interface class ActiveProfileStorePort` con operaciones asíncronas mínimas sobre `MemberId`: `readActiveMemberId()`, `writeActiveMemberId(MemberId id)` y `clearActiveMemberId()`.
 2. **Adaptador en `household/infrastructure`:**
-   - `SharedPreferencesActiveProfileLocalStore` implementa el puerto usando el paquete oficial `shared_preferences`, persistiendo únicamente el identificador string (`mise_and_batch.active_member_id`) en el almacenamiento local de preferencias de Android (y `NSUserDefaults` cuando se habilite iOS).
+   - `SharedPreferencesActiveProfileStore` implementa el puerto usando el paquete oficial `shared_preferences`, persistiendo únicamente el identificador string (`mise_and_batch.active_member_id`) en el almacenamiento local de preferencias de Android (y `NSUserDefaults` cuando se habilite iOS).
 3. **Resolución segura frente al hogar `1:N`:**
    - Un `AsyncNotifier` de perfil activo combina el `MemberId?` local con los miembros vigentes de `Household` (`1:N`). Si aún no hay `MemberId` guardado o si el ID guardado no pertenece a los miembros actuales del hogar, el estado efectivo es *"sin perfil seleccionado"* y `go_router` muestra la **Vista 1**.
    - Al alternar de Miembro A a Miembro B desde el selector rápido superior (`CU-01.2`), solo muta la clave local y el proveedor del miembro activo: la transición es inmediata, funciona incluso sin red y jamás borra ni altera recetas, asignaciones del menú ni líneas de la lista de la compra.
@@ -333,6 +333,6 @@ El cumplimiento de este ADR se verificará en `docs/slice-0/tech-spec.md` (`T0.1
 
 1. **Dependencias limpias y cero *codegen* en presentación:** `pubspec.yaml` fija `flutter_riverpod: ^2.6.1` (serie 2.x), `go_router` y `shared_preferences` sin `riverpod_generator` ni `go_router_builder`; ningún archivo bajo `**/presentation/**` importa rutas de `**/infrastructure/**` ni contiene directivas `part '*.g.dart'`.
 2. **Pruebas de widgets aisladas con `ProviderScope`:** cada una de las 4 vistas cuenta con *Widget Tests* ejecutables con `flutter test` en Linux que inyectan dobles en memoria mediante `ProviderScope(overrides: [...])`, sin red ni emulador.
-3. **Verificación completa de `CU-01`:** un test verifica que sin `MemberId` previo en `ActiveProfileLocalStorePort` la app aterriza en `/profile-select`, que tras elegir perfil persiste la selección al reiniciar y que alternar entre Miembro A y Miembro B desde el selector superior conserva intactos el catálogo, el menú y la lista.
+3. **Verificación completa de `CU-01`:** un test verifica que sin `MemberId` previo en `ActiveProfileStorePort` la app aterriza en `/profile-select`, que tras elegir perfil persiste la selección al reiniciar y que alternar entre Miembro A y Miembro B desde el selector superior conserva intactos el catálogo, el menú y la lista.
 4. **Invariantes interactivos en formularios y acciones destructivas:** *Widget Tests* comprueban que elegir `"al gusto"` limpia e impide editar la cantidad numérica (`CU-02.4`), que un error de validación conserva los textos introducidos (`CU-02.2`, `CU-02.3`), que una receta en uso muestra aviso y deshabilita edición/borrado (`CU-03.3`), que `"Nuevo menú"` exige confirmación explícita (`CU-09.1`) y que `CU-10` solo permite editar ítems pendientes numéricos de menú en unidades métricas compatibles.
 5. **Ergonomía vertical y estado de conexión honesto:** el Shell renderiza `NavigationBar` inferior de Material 3 con los 3 destinos principales, objetivos interactivos mínimos de `48x48 dp` y muestra el indicador no bloqueante cuando el flujo de estado de sincronización reporta desconexión o cambios pendientes.

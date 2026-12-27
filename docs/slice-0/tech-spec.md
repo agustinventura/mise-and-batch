@@ -57,7 +57,7 @@ Solo se autorizan dependencias oficiales o de primer nivel estrictamente necesar
 | `dependencies` | `flutter_riverpod` | `^2.6.1` (serie 2.x manual, sin *codegen*) | `ADR-005` |
 | `dependencies` | `go_router` | `^14.6.0` (manual, sin `go_router_builder`) | `ADR-005` |
 | `dependencies` | `supabase_flutter` | `^2.8.0` (solo en `infrastructure/` y `lib/app/`) | `ADR-003`, `ADR-004` |
-| `dependencies` | `shared_preferences` | `^2.3.0` (solo `ActiveProfileLocalStorePort` en `household/infrastructure`) | `ADR-005` |
+| `dependencies` | `shared_preferences` | `^2.3.0` (solo `ActiveProfileStorePort` en `household/infrastructure`) | `ADR-005` |
 | `dependencies` | `uuid` | `^4.5.1` (generación UUIDv4 pura en cliente) | `ADR-003`, `ADR-004` |
 | `dev_dependencies` | `flutter_test` (sdk) | Niveles 1, 2 y 3 (`flutter test`) | `ADR-007` |
 | `dev_dependencies` | `integration_test` (sdk) | Nivel 4 E2E automatizado en Android | `ADR-007` |
@@ -391,7 +391,7 @@ abstract interface class DiagnosticLogger {
   - `Household({required HouseholdId id, required String name, required List<Member> members})` (invariante: `name.trim().isNotEmpty`, `members.isNotEmpty`; utilidades `bool containsMember(MemberId id)` y `Member? findMember(MemberId id)`).
 - **Fallos (`domain/household_failure.dart`):**
   - `sealed class HouseholdFailure` → `MemberNotInHousehold(MemberId memberId)`, `HouseholdNotFound(HouseholdId householdId)`.
-- **Puertos (`domain/household_repository_port.dart`, `domain/active_profile_local_store_port.dart`):**
+- **Puertos (`domain/household_repository_port.dart`, `domain/active_profile_store_port.dart`):**
   ```dart
   abstract interface class HouseholdRepositoryPort {
     Stream<Household> watchHousehold(HouseholdId householdId);
@@ -400,7 +400,7 @@ abstract interface class DiagnosticLogger {
     );
   }
 
-  abstract interface class ActiveProfileLocalStorePort {
+  abstract interface class ActiveProfileStorePort {
     Future<Result<MemberId?, InfrastructureFailure>> readActiveMemberId();
     Future<Result<Unit, InfrastructureFailure>> writeActiveMemberId(
       MemberId memberId,
@@ -409,8 +409,8 @@ abstract interface class DiagnosticLogger {
   }
   ```
 - **Casos de uso (`application/`):**
-  - `GetActiveProfileUseCase` (`CU-01.1`): lee `ActiveProfileLocalStorePort.readActiveMemberId()` y lo resuelve contra `Household.members` (`1:N`), devolviendo `Member?` (`null` si aún no hay selección o si el `MemberId` guardado ya no pertenece al hogar).
-  - `SelectActiveProfileUseCase` (`CU-01.1`, `CU-01.2`): verifica contra el `Household` vigente que `memberId` pertenece al hogar (`Household.containsMember`) y persiste `memberId` mediante `ActiveProfileLocalStorePort.writeActiveMemberId`, sin tocar datos remotos compartidos. Devuelve `Future<Result<Member, AppFailure<HouseholdFailure>>>`.
+  - `GetActiveProfileUseCase` (`CU-01.1`): lee `ActiveProfileStorePort.readActiveMemberId()` y lo resuelve contra `Household.members` (`1:N`), devolviendo `Member?` (`null` si aún no hay selección o si el `MemberId` guardado ya no pertenece al hogar).
+  - `SelectActiveProfileUseCase` (`CU-01.1`, `CU-01.2`): verifica contra el `Household` vigente que `memberId` pertenece al hogar (`Household.containsMember`) y persiste `memberId` mediante `ActiveProfileStorePort.writeActiveMemberId`, sin tocar datos remotos compartidos. Devuelve `Future<Result<Member, AppFailure<HouseholdFailure>>>`.
 
 ### 3.3. Módulo `recipes` (`lib/src/recipes/`)
 
@@ -1138,8 +1138,8 @@ Ejecutado automáticamente por `supabase db reset` en local y CI ([ADR-008](../a
 
 - **Hogar local:** `11111111-1111-4111-8111-111111111111` (`"Casa Local"`).
 - **Miembros iniciales (`1:N`):**
-  - `22222222-2222-4222-8222-222222222221` (`"Miembro A"`).
-  - `22222222-2222-4222-8222-222222222222` (`"Miembro B"`).
+  - `22222222-2222-4222-8222-222222222221` (`"Agustín"`).
+  - `22222222-2222-4222-8222-222222222222` (`"María"`).
 - **Cuenta técnica local en `auth.users` / `auth.identities`:** email `dogfood-local@miseandbatch.local`, contraseña determinista local y `raw_app_meta_data` conteniendo `{"provider": "email", "providers": ["email"], "household_id": "11111111-1111-4111-8111-111111111111"}`.
 - **Hogar secundario de verificación RLS (solo para tests de integración de aislamiento cruzado):** `99999999-9999-4999-8999-999999999999` con su propia cuenta técnica local, verificando que el hogar principal nunca lee ni muta sus filas.
 
@@ -1222,7 +1222,7 @@ Todas las escrituras se ejecutan con **`timeout(Duration(seconds: 6))`** y polí
       - `/recipes/new` — Alta de receta (`CU-02`).
       - `/recipes/:recipeId` — Detalle de receta (`CU-03`).
       - `/recipes/:recipeId/edit` — Edición de receta libre (`CU-03.1`).
-- **Guardián `redirect` reactivo:** observa `activeProfileProvider`. Si no existe `MemberId` válido en `ActiveProfileLocalStorePort` (o ya no pertenece a `Household.members`), redirige a `/profile-select`; al elegir perfil redirige automáticamente a `/menu`.
+- **Guardián `redirect` reactivo:** observa `activeProfileProvider`. Si no existe `MemberId` válido en `ActiveProfileStorePort` (o ya no pertenece a `Household.members`), redirige a `/profile-select`; al elegir perfil redirige automáticamente a `/menu`.
 - **Elementos comunes del Shell principal:**
   - `AppBar` con título del destino actual y **Chip de Perfil Activo** a la derecha (área táctil `>= 48x48 dp`) que abre `SwitchProfileBottomSheet` (`CU-01.2`).
   - **`SyncStatusBanner`** (en `shared/presentation`): franja compacta bajo el `AppBar` visible **solo** cuando `SyncConnectionState != connected`:
@@ -1244,7 +1244,7 @@ Todas las escrituras se ejecutan con **`timeout(Duration(seconds: 6))`** y polí
   - Título claro (*"¿Quién está usando este teléfono?"*) y lista vertical de tarjetas amplias (`minHeight: 64 dp`) con avatar de inicial y `member.displayName` para todos los `Household.members` (`1:N`).
   - Un toque ejecuta `SelectActiveProfileUseCase`, guarda `MemberId` localmente en `shared_preferences` y entra al Shell.
 - **`SwitchProfileBottomSheet` (`CU-01.2`):**
-  - `ModalBottomSheet` abierto desde el chip superior del Shell listando los miembros del hogar, marcando el activo actual; al tocar otro perfil actualiza `ActiveProfileLocalStorePort` al instante y cierra la hoja sin alterar ningún dato compartido.
+  - `ModalBottomSheet` abierto desde el chip superior del Shell listando los miembros del hogar, marcando el activo actual; al tocar otro perfil actualiza `ActiveProfileStorePort` al instante y cierra la hoja sin alterar ningún dato compartido.
 
 #### Vista 2: Catálogo, Detalle y Formulario de Recetas (`lib/src/recipes/presentation/`)
 
@@ -1339,7 +1339,7 @@ Cumpliendo [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-
 
 | ID Escenario | Archivo `.feature` en `test/features/` | Tags | Caso de uso / Dominio ejercitado | Niveles automatizados |
 | --- | --- | --- | --- | --- |
-| `CU-01.1` | `cu01_perfil.feature` | `@hito-0.1 @CU-01` | `SelectActiveProfileUseCase`, `ActiveProfileLocalStorePort` | N1 BDD, N2 Widget, N3 Prefs, N4 E2E |
+| `CU-01.1` | `cu01_perfil.feature` | `@hito-0.1 @CU-01` | `SelectActiveProfileUseCase`, `ActiveProfileStorePort` | N1 BDD, N2 Widget, N3 Prefs, N4 E2E |
 | `CU-01.2` | `cu01_perfil.feature` | `@hito-0.1 @CU-01` | `SelectActiveProfileUseCase` (cambio rápido sin pérdida) | N1 BDD, N2 Widget, N4 E2E |
 | `CU-02.1` | `cu02_crear_receta.feature` | `@hito-0.1 @CU-02` | `CreateRecipeUseCase`, `Recipe.create` | N1 BDD, N2 Widget, N3 RPC, N4 E2E |
 | `CU-02.2` | `cu02_crear_receta.feature` | `@hito-0.1 @CU-02` | `EmptyRecipeTitle`, `EmptyRecipeIngredients`, `EmptyIngredientName` | N1 BDD, N2 Widget, N3 CHECK |
@@ -1375,7 +1375,7 @@ Cumpliendo [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-
 ### 7.3. Fakes de contrato, Contract Tests y reglas `G1`–`G5`
 
 - **Fakes reactivos en memoria (`test/helpers/fakes/`):**
-  - `FakeHouseholdRepository`, `FakeActiveProfileLocalStore`, `FakeRecipeRepository`, `FakeWeeklyMenuRepository` (implementa también `RecipeUsageQueryPort`), `FakeShoppingListRepository`, `FakeSyncStatusPort`, `FakeDiagnosticLogger`, `SequentialIdGenerator`.
+  - `FakeHouseholdRepository`, `FakeActiveProfileStore`, `FakeRecipeRepository`, `FakeWeeklyMenuRepository` (implementa también `RecipeUsageQueryPort`), `FakeShoppingListRepository`, `FakeSyncStatusPort`, `FakeDiagnosticLogger`, `SequentialIdGenerator`.
   - Todos emiten instantáneas mediante `StreamController<T>.broadcast()` para comportarse igual que los adaptadores reales en Niveles 1 y 2.
 - **Contract Tests (`test/helpers/contracts/`):** suite compartida parametrizada que corre tanto contra los *Fakes* (Nivel 1) como contra los adaptadores Supabase sobre PostgreSQL local (Nivel 3, `@Tags(['integration'])`), garantizando equivalencia semántica.
 - **Verificador arquitectónico (`test/architecture/architecture_test.dart`):** valida en `< 100 ms` las cinco reglas bloqueantes de [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-de-calidad.md):
@@ -1420,7 +1420,7 @@ Cumpliendo [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-
 | Script | Responsabilidad exacta | Reglas de seguridad |
 | --- | --- | --- |
 | `scripts/setup_local_env.sh` | Ejecuta `supabase start` / `supabase db reset`, extrae URL y `anon key` de `supabase status` y genera `config/supabase-credentials.local.json` y `config/bootstrap.local.json`. | Ambos archivos generados quedan en `.gitignore`. |
-| `scripts/seed_cloud_household.sh` | Pide o lee `SUPABASE_SERVICE_ROLE_KEY` en memoria (`env`), crea/actualiza la cuenta técnica en Supabase Cloud fijando `app_metadata.household_id` y hace *upsert* idempotente (`ON CONFLICT DO NOTHING`) de `households` y los 2 `members`. | **Nunca** guarda `SERVICE_ROLE_KEY` en disco ni trunca tablas de recetas, menú o lista. |
+| `scripts/seed_cloud_household.sh` | Pide o lee `SUPABASE_SERVICE_ROLE_KEY` en memoria (`env`), crea/actualiza la cuenta técnica en Supabase Cloud fijando `app_metadata.household_id` y hace *upsert* idempotente (`ON CONFLICT DO NOTHING`) de `households` y los 2 `members` iniciales (`"Agustín"` y `"María"`). | **Nunca** guarda `SERVICE_ROLE_KEY` en disco ni trunca tablas de recetas, menú o lista. |
 | `scripts/build_dogfood_apk.sh` | Comprueba existencia de `config/key.properties`, `config/upload-keystore.jks`, `config/supabase-credentials.json` y `config/bootstrap.json`; compila `flutter build apk --release` inyectando ambos JSON con `--dart-define-from-file`. | El `.apk` solo se entrega por `adb install -r` o LAN privada; prohibido subirlo a GitHub. |
 | `scripts/check_cloud_health.sh` | Verifica en `< 2 s` que el proyecto Supabase Cloud responde HTTP 200 antes de ir a comprar (detección temprana de pausa tras >7 días en Free Tier). | Usa únicamente `config/supabase-credentials.json`. |
 
@@ -1442,9 +1442,9 @@ config/key.properties
 
 Ambos se crean en `T0.12` siguiendo [ADR-010](../adrs/ADR-010-estructura-del-repositorio-y-flujo-de-trabajo-asistido-con-ia.md):
 
-- **`README.md` (puerta de entrada humana del proyecto):** presenta qué es **Mise and Batch**, estado del Slice 0, stack y arquitectura resumida, prerrequisitos locales (`mise`, Docker, Android SDK), guía de arranque local y ejecución de los 4 niveles de tests, flujo privado de compilación/despliegue del `.apk` (recordando la higiene de secretos en repo público) y enlaces directos a la documentación en `docs/`.
+- **`README.md` (puerta de entrada humana del proyecto):** presenta qué es **Mise and Batch**, estado del Slice 0, stack y arquitectura resumida, prerrequisitos locales (`mise`, Docker, Android SDK), guía de arranque local y ejecución de los 4 niveles de tests, flujo privado de compilación/despliegue del `.apk` (recordando la higiene de secretos en repo público), referencia explícita a [project-management.md](../project-management.md) sobre cómo se organiza y gestiona el proyecto (estados, paralelismo, fichas *just-in-time* y commits) y enlaces directos a la documentación en `docs/`.
 - **`AGENTS.md` (máximo 80 líneas, índice para agentes de IA):**
-  1. Índice de fuentes de verdad (enlaces a `slice-0-definition.md`, `docs/adrs/README.md`, `tech-spec.md`, `backlog.md` y `docs/slice-0/tasks/`).
+  1. Índice de fuentes de verdad y gobernanza (enlaces obligatorios a [project-management.md](../project-management.md), `slice-0-definition.md`, `docs/adrs/README.md`, `tech-spec.md`, `backlog.md` y `docs/slice-0/tasks/`).
   2. Mapa en 6 líneas del DAG modular y capas (`lib/src/` y `lib/app/`).
   3. Lista compacta de guardrails negativos del Slice 0 (sección 1.2).
   4. Comandos exactos de verificación (sección 7.5) y regla de escalado si un carril paralelo necesita tocar archivos fuera de su *file ownership*.
