@@ -102,4 +102,5 @@ Cada ficha ejecutable (especialmente si corre en paralelo con IA) debe incluir *
 
 - **Idioma:** documentación y mensajes de commit en español, manteniendo términos técnicos estándar cuando aporten claridad.
 - **Commits:** formato *Conventional Commits* (`docs:`, `feat:`, `fix:`, `test:`, `chore:`, etc.), pequeños y enfocados en un cambio coherente.
+- **Integración de carriles paralelos (*worktrees*):** integrar cada rama en `main` de forma lineal mediante `git rebase main` + `git merge --ff-only`, evitando *merge commits* `--no-ff` genéricos que oculten los mensajes originales en el historial.
 - **Markdown válido y limpio:** un solo `H1` por archivo, jerarquía de encabezados sin saltos de nivel, sin negritas redundantes en encabezados ni escapes innecesarios.
