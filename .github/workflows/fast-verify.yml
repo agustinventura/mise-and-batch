@@ -1,0 +1,27 @@
+name: fast-verify
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup mise toolchain
+        uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Static analysis
+        run: dart analyze --fatal-infos --fatal-warnings
+
+      - name: Architecture, BDD, unit and widget tests
+        run: flutter test --exclude-tags integration

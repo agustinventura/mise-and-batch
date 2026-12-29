@@ -53,7 +53,8 @@ Solo se autorizan dependencias oficiales o de primer nivel estrictamente necesar
 
 | Sección | Paquete | Restricción / Uso exacto | ADR de respaldo |
 | --- | --- | --- | --- |
-| `dependencies` | `flutter` (sdk) | UI Material 3 (`useMaterial3: true`) | `ADR-002` |
+| `dependencies` | `flutter` (sdk) | UI y primitivas del SDK Flutter | `ADR-002` |
+| `dependencies` | `material_ui` | `^1.1.0` (paquete 1st-party Material 3 de Flutter 3.47+, `useMaterial3: true`) | `ADR-002` |
 | `dependencies` | `flutter_riverpod` | `^2.6.1` (serie 2.x manual, sin *codegen*) | `ADR-005` |
 | `dependencies` | `go_router` | `^14.6.0` (manual, sin `go_router_builder`) | `ADR-005` |
 | `dependencies` | `supabase_flutter` | `^2.8.0` (solo en `infrastructure/` y `lib/app/`) | `ADR-003`, `ADR-004` |

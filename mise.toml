@@ -1,0 +1,4 @@
+[tools]
+flutter = "3.50.4"
+java = "temurin-21"
+supabase = "3.8.0"
