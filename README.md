@@ -5,7 +5,7 @@ Aplicación móvil de planificación semanal de menús y compra compartida para 
 ## Estado actual
 
 - **Slice activo:** Slice 0 (*Walking Skeleton* — *dogfooding* doméstico en 2 móviles Android).
-- **Fase 0:** `T0.1`–`T0.11` cerradas (`[x]`); `T0.12` (*scaffolding*, CI y base de despliegue) en curso (`[~]`).
+- **Fase 0:** `T0.1`–`T0.12` cerradas (`[x]`). Siguiente tarea: `T1.1` (Hito 0.1).
 - **Consulta el mapa completo de tareas en:** [docs/slice-0/backlog.md](docs/slice-0/backlog.md).
 
 ## Stack y arquitectura
