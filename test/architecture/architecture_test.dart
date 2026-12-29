@@ -143,9 +143,15 @@ List<String> evaluateArchitectureRules(
               currentLayer == 'presentation' &&
               targetModule == 'shared' &&
               targetLayer == 'presentation';
-          if (targetLayer != 'domain' && !isSharedPresentation) {
+          final isSharedInfrastructure =
+              currentLayer == 'infrastructure' &&
+              targetModule == 'shared' &&
+              targetLayer == 'infrastructure';
+          if (targetLayer != 'domain' &&
+              !isSharedPresentation &&
+              !isSharedInfrastructure) {
             violations.add(
-              '[G4] $normalizedPath: cruce inter-módulo solo permitido hacia domain o shared/presentation ($uri) (ADR-001).',
+              '[G4] $normalizedPath: cruce inter-módulo solo permitido hacia domain, shared/presentation o shared/infrastructure ($uri) (ADR-001).',
             );
           }
         }
@@ -234,19 +240,23 @@ void main() {
     });
 
     test(
-      'G4 protege el DAG modular y permite shared/presentation desde presentation',
+      'G4 protege el DAG modular y permite shared/presentation y shared/infrastructure',
       () {
         final bad = evaluateArchitectureRules({
           'src/household/domain/h.dart':
               "import 'package:mise_and_batch/src/recipes/domain/r.dart';",
           'src/recipes/presentation/v.dart':
               "import 'package:mise_and_batch/src/household/presentation/p.dart';",
+          'src/recipes/infrastructure/repo.dart':
+              "import 'package:mise_and_batch/src/household/infrastructure/other.dart';",
         });
-        expect(bad.where((v) => v.startsWith('[G4]')).length, 2);
+        expect(bad.where((v) => v.startsWith('[G4]')).length, 3);
 
         final ok = evaluateArchitectureRules({
           'src/recipes/presentation/v.dart':
               "import 'package:mise_and_batch/src/shared/presentation/sync_status_banner.dart';",
+          'src/recipes/infrastructure/repo.dart':
+              "import 'package:mise_and_batch/src/shared/infrastructure/supabase_error_mapper.dart';",
           'src/weekly_menu/domain/m.dart':
               "import 'package:mise_and_batch/src/recipes/domain/r.dart';",
         });

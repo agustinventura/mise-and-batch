@@ -14,6 +14,7 @@ Recipe _buildSampleRecipe({
   required RecipeId id,
   required String title,
   String instructions = '',
+  int ingredientSeed = 100,
   List<RecipeIngredientInput>? ingredients,
 }) {
   final result = Recipe.create(
@@ -25,20 +26,15 @@ Recipe _buildSampleRecipe({
         ingredients ??
         const [
           RecipeIngredientInput(
-            id: RecipeIngredientId('00000000-0000-4000-8000-000000000101'),
             name: 'Patata',
             unit: CanonicalUnit.grams,
             rawQuantity: '500',
           ),
-          RecipeIngredientInput(
-            id: RecipeIngredientId('00000000-0000-4000-8000-000000000102'),
-            name: 'Sal',
-            unit: CanonicalUnit.toTaste,
-          ),
+          RecipeIngredientInput(name: 'Sal', unit: CanonicalUnit.toTaste),
         ],
     ingredientIdBuilder:
         (index) => RecipeIngredientId(
-          '00000000-0000-4000-8000-${(200 + index).toString().padLeft(12, '0')}',
+          '00000000-0000-4000-8000-${(ingredientSeed + index).toString().padLeft(12, '0')}',
         ),
     createdAt: DateTime.utc(2026, 12, 29, 10),
   );
@@ -70,11 +66,13 @@ void runRecipeRepositoryContractTests({
         id: idTortilla,
         title: 'Tortilla de patatas',
         instructions: 'Freír y cuajar.',
+        ingredientSeed: 100,
       );
       final ensalada = _buildSampleRecipe(
         householdId: harness.householdId,
         id: idEnsalada,
         title: 'Ensalada mixta',
+        ingredientSeed: 200,
       );
 
       expect(
@@ -164,6 +162,7 @@ void runRecipeRepositoryContractTests({
           householdId: harness.householdId,
           id: idSopa,
           title: 'Sopa rápida',
+          ingredientSeed: 300,
         ),
       );
 
