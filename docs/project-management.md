@@ -38,7 +38,7 @@ En `backlog.md` y en las fichas de tarea se usan tres estados:
 - `[~]` **En curso** — actualmente en trabajo (con sesión o *worktree* activo).
 - `[x]` **Hecha** — criterios de aceptación verificados y cambios integrados.
 
-Las tareas se numeran como `T<fase>.<n>` (p. ej. `T0.1`, `T1.4`, `T3.2`).
+Las tareas planificadas se numeran como `T<fase>.<n>` (p. ej. `T0.1`, `T1.4`, `T3.2`). Las incidencias o correcciones reactivas detectadas durante o tras una fase se numeran como `I<fase>.<n>` (p. ej. `I0.1`, `I1.1`), usando los mismos estados (`[ ]` / `[~]` / `[x]`) y la misma plantilla de ficha *just-in-time* en `tasks/`.
 
 ## 4. Criterio de secuenciación y paralelismo
 
@@ -68,7 +68,7 @@ Cada ficha ejecutable (especialmente si corre en paralelo con IA) debe incluir *
 ### Plantilla mínima de ficha
 
 ```markdown
-# T<fase>.<n> — <Título breve>
+# T<fase>.<n> (o I<fase>.<n>) — <Título breve>
 
 - **Hito:** <Hito correspondiente>
 - **Estado:** [ ] Pendiente

@@ -44,6 +44,4 @@ jobs:
           profile: pixel_6
           script: |
             adb reverse tcp:54321 tcp:54321
-            flutter test integration_test/ \
-              --dart-define-from-file=config/supabase-credentials.local.json \
-              --dart-define-from-file=config/bootstrap.local.json
+            flutter test integration_test/ -d emulator-5554 --dart-define-from-file=config/supabase-credentials.local.json --dart-define-from-file=config/bootstrap.local.json
