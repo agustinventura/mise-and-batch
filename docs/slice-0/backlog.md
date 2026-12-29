@@ -35,9 +35,9 @@ Los archivos y estados de cada ADR se centralizan en [docs/adrs/README.md](../ad
 | Estado | ID | Tarea | Ejecución | Depende de | Entregable / Alcance clave |
 | :---: | --- | --- | --- | --- | --- |
 | [x] | **T1.1** | **Dominio 1:N, Recetas e Ingredientes + Tests BDD/TDD** | Secuencial | T0.12 | Entidades `Hogar`, `Miembro` (1:N), `Receta`, `Ingrediente`, 7 unidades canónicas; validaciones (título obligatorio, ≥1 ingrediente, cantidad >0, "al gusto" sin cantidad numérica, instrucciones opcionales). Escenarios CU-01, CU-02 y CU-03 (sin bloqueo). |
-| [ ] | **T1.2** | **Persistencia, sync base y *seed* idempotente** | Paralelizable *(Carril A)* | T1.1 | Tablas/colecciones de hogar, miembros y recetas; repositorios + tests de integración; *seed* con hogar 1:N y 2 perfiles fijos. |
-| [ ] | **T1.3** | **UI Vista 1: Selector de Perfil del Hogar** | Paralelizable *(Carril B)* | T1.1 | Selección inicial de perfil, recordatorio persistente en dispositivo y cambio rápido sin pérdida de datos (CU-01). |
-| [ ] | **T1.4** | **UI Vista 2: Catálogo y Formulario de Recetas** | Paralelizable *(Carril C)* | T1.1 | Listado, vista detalle, alta/edición/borrado, filas dinámicas de ingredientes con ocultación/bloqueo de cantidad en "al gusto" y errores claros (CU-02, CU-03 sin bloqueo). |
+| [~] | **T1.2** | **Persistencia, sync base y *seed* idempotente** | Paralelizable *(Carril A)* | T1.1 | Tablas/colecciones de hogar, miembros y recetas; repositorios + tests de integración; *seed* con hogar 1:N y 2 perfiles fijos. |
+| [~] | **T1.3** | **UI Vista 1: Selector de Perfil del Hogar** | Paralelizable *(Carril B)* | T1.1 | Selección inicial de perfil, recordatorio persistente en dispositivo y cambio rápido sin pérdida de datos (CU-01). |
+| [~] | **T1.4** | **UI Vista 2: Catálogo y Formulario de Recetas** | Paralelizable *(Carril C)* | T1.1 | Listado, vista detalle, alta/edición/borrado, filas dinámicas de ingredientes con ocultación/bloqueo de cantidad en "al gusto" y errores claros (CU-02, CU-03 sin bloqueo). |
 | [ ] | **T1.5** | **Integración, despliegue y validación E2E del Hito 0.1** | Secuencial | T1.2, T1.3, T1.4 | Despliegue en ambos móviles reales; prueba manual de CRUD de recetas y cambio de perfil compartiendo datos. |
 
 ## Fase 2: Hito 0.2 — Tablero Semanal y Apilado PH-10 (CU-04, CU-05, CU-03.3)
