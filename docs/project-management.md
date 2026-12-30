@@ -38,7 +38,14 @@ En `backlog.md` y en las fichas de tarea se usan tres estados:
 - `[~]` **En curso** — actualmente en trabajo (con sesión o *worktree* activo).
 - `[x]` **Hecha** — criterios de aceptación verificados y cambios integrados.
 
-Las tareas planificadas se numeran como `T<fase>.<n>` (p. ej. `T0.1`, `T1.4`, `T3.2`). Las incidencias o correcciones reactivas detectadas durante o tras una fase se numeran como `I<fase>.<n>` (p. ej. `I0.1`, `I1.1`), usando los mismos estados (`[ ]` / `[~]` / `[x]`) y la misma plantilla de ficha *just-in-time* en `tasks/`.
+Las tareas planificadas se numeran como `T<fase>.<n>` (p. ej. `T0.1`, `T1.4`, `T3.2`). Las incidencias o correcciones reactivas sin cambio funcional se numeran como `I<fase>.<n>` (p. ej. `I0.1`, `I1.1`). Los cambios de alcance urgentes descubiertos en uso real se numeran como `C<fase>.<n>` (p. ej. `C1.1`). Los tres prefijos viven en `tasks/` y comparten los mismos estados (`[ ]` / `[~]` / `[x]`).
+
+| Tipo | Cuándo se usa | ¿Modifica `docs/product/`? | ¿Requiere aprobación humana explícita? |
+| --- | --- | :---: | :---: |
+| **`T<fase>.<n>`** | Trabajo planificado del slice activo según `backlog.md` | No | No (sigue el plan aprobado) |
+| **`I<fase>.<n>`** | Bug, fallo de CI, deuda arquitectónica o utilidad operativa sin cambio funcional | No | No (con reporte/escalado) |
+| **`C<fase>.<n>`** | Cambio de alcance urgente que altera dominio, UX o datos del slice activo | Sí (obligatorio antes de código) | Sí (ver sección 6) |
+| **`friction-log.md`** | Roce o mejora real que **no impide** completar el *Stage Gate* del slice activo | No (insumo para Slice N+1) | No (un agente puede proponer entradas) |
 
 ## 4. Criterio de secuenciación y paralelismo
 
@@ -67,6 +74,8 @@ Cada ficha ejecutable (especialmente si corre en paralelo con IA) debe incluir *
 
 ### Plantilla mínima de ficha
 
+Válida para tareas planificadas (`T<fase>.<n>`) e incidencias sin cambio funcional (`I<fase>.<n>`). Los cambios de alcance urgentes (`C<fase>.<n>`) usan la plantilla extendida de la sección 6.
+
 ```markdown
 # T<fase>.<n> (o I<fase>.<n>) — <Título breve>
 
@@ -92,13 +101,86 @@ Cada ficha ejecutable (especialmente si corre en paralelo con IA) debe incluir *
 - `<comando de tests / linter / comprobación>`
 ```
 
-## 6. Guardrails de trabajo con IA y control de alcance
+## 6. Gestión de cambios de alcance urgentes (`C<fase>.<n>`)
+
+Cuando durante el desarrollo o la validación en uso real surge una mejora funcional que **no** estaba en el alcance original del slice activo, no debe meterse como una incidencia `I<fase>.<n>` ni implementarse directamente en código. Todo cambio de alcance urgente sigue tres pasos obligatorios:
+
+### Paso 1 — Triaje y filtro anti-*scope creep* (aprobación humana obligatoria)
+
+Antes de diseñar o editar código, el humano evalúa tres puntos y aprueba explícitamente la apertura de la ficha:
+
+1. **Prueba del *Stage Gate*:** ¿sin este cambio es inviable completar la validación del slice activo (en Slice 0: dos compras reales sin papel ni mensajería)? Si la respuesta es **no**, se registra en `friction-log.md` y se pospone al slice siguiente.
+2. **Recorte mínimo:** definir explícitamente la versión mínima que desbloquea el uso real del slice activo y qué extensiones más ricas se difieren al *Friction Log* / slice siguiente.
+3. **Impacto hacia delante:** identificar qué tareas pendientes en `backlog.md` quedan afectadas (por ejemplo, contratos, vistas o scripts posteriores).
+
+### Paso 2 — Cascada documental *top-down* antes de tocar código
+
+Una vez aprobado el triaje, el cambio se propaga en el orden estricto de precedencia documental antes de modificar código de producción:
+
+1. **`docs/product/slice-<n>-definition.md`:** actualizar frontera *Incluido vs. Excluido*, lenguaje ubicuo/invariantes, casos de uso (`CU-xx`) y vistas afectadas. No hace falta reescribir documentos de mayor nivel (`vertical-slices-plan.md`, `slice-<n>-roadmap.md`), ya que la definición del slice activo prevalece como fuente funcional de verdad.
+2. **`docs/adrs/ADR-xxx.md`:** únicamente si el cambio contradice o amplía una decisión arquitectónica aprobada, añadir una nota o enmienda fechada sin reescribir la decisión histórica.
+3. **`docs/slice-<n>/tech-spec.md`:** reflejar contratos Dart, esquema SQL/migraciones, cambios de UI y mapeo BDD.
+4. **`AGENTS.md`:** únicamente si cambia algún guardrail negativo del slice activo.
+5. **`docs/slice-<n>/backlog.md`:** registrar `C<fase>.<n>`, añadir una nota en *Notas de alineación* y actualizar el alcance de las tareas futuras impactadas.
+
+### Paso 3 — Ejecución según alcance
+
+- **Cambio acotado** (p. ej. presentación o un único módulo): se ejecuta íntegro de forma secuencial dentro de `docs/slice-<n>/tasks/C<fase>.<n>.md`.
+- **Cambio transversal** (dominio + persistencia/migración + UI + scripts): `C<fase>.<n>` cierra el triaje, la cascada documental y el congelado de dominio/contratos, y se desglosa en subtareas `C<fase>.<n>.1`, `C<fase>.<n>.2`… respetando el mismo protocolo de *file ownership* y verificación de cierre.
+
+### Plantilla extendida de ficha `C<fase>.<n>`
+
+```markdown
+# C<fase>.<n> — <Título breve del cambio de alcance>
+
+- **Hito:** <Hito correspondiente>
+- **Estado:** [ ] Pendiente
+- **Ejecución:** Secuencial | Paralelizable (desglosada en C<fase>.<n>.1...)
+- **Depende de:** <IDs y contratos congelados>
+- **Aprobación humana:** <Fecha / confirmación>
+
+## Evidencia / disparador
+- <Qué observación real en uso/pruebas origina esta propuesta>
+
+## Justificación frente al Stage Gate
+- <Por qué no puede esperar al siguiente slice>
+
+## Recorte de alcance
+- **Incluido en este slice:** <Versión mínima necesaria>
+- **Diferido al Friction Log / Slice siguiente:** <Qué se deja fuera explícitamente>
+
+## Cascada documental afectada
+- `docs/product/slice-<n>-definition.md`: <qué sección cambia>
+- `docs/adrs/ADR-xxx.md`: <no aplica | enmienda fechada>
+- `docs/slice-<n>/tech-spec.md`: <qué contrato/vista cambia>
+- `AGENTS.md`: <no aplica | guardrail afectado>
+- `docs/slice-<n>/backlog.md`: <registro y tareas futuras afectadas>
+
+## Alcance
+- ...
+
+## Frontera de archivos
+- **Puede modificar:** `<rutas>`
+- **Solo lectura:** `<rutas>`
+
+## Criterios de aceptación
+- Cubre `CU-xx` (...).
+
+## Guardrails (NO hacer en esta tarea)
+- NO ...
+
+## Verificación de cierre
+- `<comando de tests / linter / comprobación>`
+```
+
+## 7. Guardrails de trabajo con IA y control de alcance
 
 - **Fidelidad al slice activo:** no adelantar funcionalidades asignadas a slices posteriores (ver la frontera *incluido vs. excluido* en la definición del slice).
+- **Sin auto-aprobación de cambios de alcance por IA:** un agente nunca puede crear ni ejecutar por iniciativa propia una ficha `C<fase>.<n>` ni modificar `docs/product/`; ante una propuesta de mejora funcional debe escalar al humano para pasar el triaje de la sección 6.
 - **Respeto a invariantes de dominio:** ninguna tarea de UI o persistencia puede romper las reglas blindadas del dominio (p. ej. cardinalidad 1:N real, semántica de "al gusto", origen diferenciado menú vs. ítem libre, conversión métrica determinista).
 - **Cierre atómico:** una tarea solo se marca como `[x]` cuando pasa su verificación de cierre y su estado queda actualizado en `backlog.md`.
 
-## 7. Convenciones de repositorio y documentación
+## 8. Convenciones de repositorio y documentación
 
 - **Idioma:** documentación y mensajes de commit en español, manteniendo términos técnicos estándar cuando aporten claridad.
 - **Commits:** formato *Conventional Commits* (`docs:`, `feat:`, `fix:`, `test:`, `chore:`, etc.), pequeños y enfocados en un cambio coherente.

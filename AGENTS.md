@@ -10,6 +10,7 @@ Lee antes de editar; en caso de divergencia prevalece este orden:
 4. [docs/slice-0/tasks/](docs/slice-0/tasks/) — ficha activa *just-in-time* de la tarea asignada.
 
 Gobernanza, estados (`[ ]` / `[~]` / `[x]`), paralelismo y commits en español: [docs/project-management.md](docs/project-management.md).
+Cambios de alcance urgentes del slice activo: requieren ficha `C<fase>.<n>` con aprobación humana explícita y cascada documental previa en las fuentes de verdad (nunca como incidencia `I<fase>.<n>` ni directos a código).
 Estado maestro del slice: [docs/slice-0/backlog.md](docs/slice-0/backlog.md).
 
 ## 2. Arquitectura y DAG modular

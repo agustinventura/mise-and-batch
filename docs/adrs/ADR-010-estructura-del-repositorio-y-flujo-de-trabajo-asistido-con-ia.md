@@ -90,13 +90,13 @@ mise-and-batch/
     ├── project-management.md        # Gobernanza, estados y plantilla de fichas
     ├── product/                     # Briefing, plan de slices, roadmap y slice-0-definition.md
     ├── adrs/                        # ADR-001 .. ADR-010, README.md y _template.md
-    └── slice-0/                     # backlog.md, tech-spec.md, friction-log.md y tasks/T<fase>.<n>.md
+    └── slice-0/                     # backlog.md, tech-spec.md, friction-log.md y tasks/{T,I,C}<fase>.<n>.md
 ```
 
 ### 3.2. Contexto para agentes de IA y fichas just-in-time
 
 1. **Contrato de `AGENTS.md` (máximo ~80 líneas):** contiene únicamente **(a)** referencia a la forma de gestión del proyecto ([project-management.md](../project-management.md)) y orden de precedencia documental ([slice-0-definition.md](../product/slice-0-definition.md) > `docs/adrs/` > `docs/slice-0/tech-spec.md` > ficha activa en `docs/slice-0/tasks/`), **(b)** mapa resumido del DAG y capas de `lib/src/`, **(c)** lista de exclusiones del Slice 0 (sin login UI, sin `build_runner` en núcleo, sin *offline-first* `PH-9`, sin *drag-and-drop* `PH-3`, sin diccionario `PH-2`, sin telemetría), y **(d)** comandos exactos de verificación de [ADR-007](ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-de-calidad.md) y [ADR-008](ADR-008-entorno-local-datos-iniciales-y-distribucion-a-dispositivos.md).
-2. **Fichas ejecutables `docs/slice-0/tasks/T<fase>.<n>.md`:** se crean justo antes de abrir cada micro-hito con los cinco campos obligatorios de [project-management.md](../project-management.md) (dependencias/contratos congelados, *file ownership* de escritura y solo lectura, criterios `CU-xx`, límite negativo "NO hacer" y comando de cierre).
+2. **Fichas ejecutables `docs/slice-0/tasks/{T,I,C}<fase>.<n>.md`:** se crean justo antes de abrir cada micro-hito o intervención con los cinco campos obligatorios de [project-management.md](../project-management.md) (dependencias/contratos congelados, *file ownership* de escritura y solo lectura, criterios `CU-xx`, límite negativo "NO hacer" y comando de cierre). Los cambios de alcance urgentes (`C<fase>.<n>`) requieren además aprobación humana explícita y actualización previa en cascada de las fuentes de verdad según [project-management.md](../project-management.md).
 
 ### 3.3. Protocolo de ramas, git worktrees y fronteras de archivos
 
