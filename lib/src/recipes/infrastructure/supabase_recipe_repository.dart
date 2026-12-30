@@ -9,6 +9,7 @@ import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
 import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_error_mapper.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
@@ -28,7 +29,7 @@ final class SupabaseRecipeRepository implements RecipeRepositoryPort {
   static const String _module = 'recipes';
   static const Duration _realtimeDebounce = Duration(milliseconds: 75);
   static const String _selectWithIngredients =
-      'id, household_id, title, instructions, created_at, '
+      'id, household_id, title, instructions, meal_slots, created_at, '
       'recipe_ingredients(id, name, canonical_unit, quantity, sort_order)';
   static int _channelSequence = 0;
 
@@ -77,6 +78,7 @@ final class SupabaseRecipeRepository implements RecipeRepositoryPort {
         'p_household_id': recipe.householdId.value,
         'p_title': recipe.title,
         'p_instructions': recipe.instructions,
+        'p_meal_slots': [for (final slot in recipe.mealSlots) slot.dbCode],
         'p_ingredients': [
           for (final ingredient in recipe.ingredients)
             <String, Object?>{
@@ -382,6 +384,7 @@ final class SupabaseRecipeRepository implements RecipeRepositoryPort {
     final householdId = HouseholdId(_readString(row, 'household_id'));
     final title = _readString(row, 'title');
     final instructions = _readStringOrEmpty(row, 'instructions');
+    final mealSlots = _readMealSlots(row);
     final createdAt = DateTime.parse(_readString(row, 'created_at')).toUtc();
 
     final rawIngredients = row['recipe_ingredients'];
@@ -431,6 +434,7 @@ final class SupabaseRecipeRepository implements RecipeRepositoryPort {
       id: recipeId,
       householdId: householdId,
       title: title,
+      mealSlots: mealSlots,
       instructions: instructions,
       ingredients: ingredientInputs,
       ingredientIdBuilder:
@@ -481,6 +485,27 @@ final class SupabaseRecipeRepository implements RecipeRepositoryPort {
       }
     }
     return true;
+  }
+
+  Set<MealSlotType> _readMealSlots(Map<String, Object?> row) {
+    final rawSlots = row['meal_slots'];
+    if (rawSlots is! List || rawSlots.isEmpty) {
+      throw const FormatException('Campo "meal_slots" ausente o vacío.');
+    }
+
+    final parsed = <MealSlotType>{};
+    for (final item in rawSlots) {
+      if (item is! String) {
+        throw const FormatException('Franja de comida inválida en BD.');
+      }
+      final slot = MealSlotType.fromDbCode(item);
+      if (slot == null) {
+        throw FormatException('Franja de comida desconocida: "$item".');
+      }
+      parsed.add(slot);
+    }
+
+    return parsed;
   }
 
   String _readString(Map<String, Object?> row, String key) {

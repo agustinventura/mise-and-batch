@@ -7,6 +7,7 @@ import 'package:mise_and_batch/src/recipes/presentation/providers.dart';
 import 'package:mise_and_batch/src/recipes/presentation/recipe_failure_formatter.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/presentation/failure_message_formatter.dart';
 
@@ -60,19 +61,24 @@ final class IngredientRowDraft {
 final class RecipeFormDraftState {
   RecipeFormDraftState({
     this.title = '',
+    Set<MealSlotType> mealSlots = const {},
     this.instructions = '',
     required List<IngredientRowDraft> rows,
     this.titleError,
+    this.mealSlotsError,
     this.ingredientsListError,
     this.isSubmitting = false,
     this.submitError,
     this.isRetryableError = false,
-  }) : rows = List<IngredientRowDraft>.unmodifiable(rows);
+  }) : mealSlots = Set<MealSlotType>.unmodifiable(mealSlots),
+       rows = List<IngredientRowDraft>.unmodifiable(rows);
 
   final String title;
+  final Set<MealSlotType> mealSlots;
   final String instructions;
   final List<IngredientRowDraft> rows;
   final String? titleError;
+  final String? mealSlotsError;
   final String? ingredientsListError;
   final bool isSubmitting;
   final String? submitError;
@@ -80,9 +86,11 @@ final class RecipeFormDraftState {
 
   RecipeFormDraftState copyWith({
     String? title,
+    Set<MealSlotType>? mealSlots,
     String? instructions,
     List<IngredientRowDraft>? rows,
     Object? titleError = _sentinel,
+    Object? mealSlotsError = _sentinel,
     Object? ingredientsListError = _sentinel,
     bool? isSubmitting,
     Object? submitError = _sentinel,
@@ -90,12 +98,17 @@ final class RecipeFormDraftState {
   }) {
     return RecipeFormDraftState(
       title: title ?? this.title,
+      mealSlots: mealSlots ?? this.mealSlots,
       instructions: instructions ?? this.instructions,
       rows: rows ?? this.rows,
       titleError:
           identical(titleError, _sentinel)
               ? this.titleError
               : titleError as String?,
+      mealSlotsError:
+          identical(mealSlotsError, _sentinel)
+              ? this.mealSlotsError
+              : mealSlotsError as String?,
       ingredientsListError:
           identical(ingredientsListError, _sentinel)
               ? this.ingredientsListError
@@ -123,7 +136,10 @@ final class RecipeFormNotifier
   RecipeFormDraftState build(Recipe? arg) {
     _nextRowCounter = 0;
     if (arg == null) {
+      final activeFilter = ref.read(selectedRecipeMealSlotFilterProvider);
       return RecipeFormDraftState(
+        mealSlots:
+            activeFilter != null ? {activeFilter} : const <MealSlotType>{},
         rows: [IngredientRowDraft(localRowId: _allocateRowId())],
       );
     }
@@ -144,6 +160,7 @@ final class RecipeFormNotifier
 
     return RecipeFormDraftState(
       title: arg.title,
+      mealSlots: arg.mealSlots,
       instructions: arg.instructions,
       rows: initialRows,
     );
@@ -153,6 +170,21 @@ final class RecipeFormNotifier
     state = state.copyWith(
       title: value,
       titleError: null,
+      submitError: null,
+      isRetryableError: false,
+    );
+  }
+
+  void toggleMealSlot(MealSlotType slot) {
+    final nextSet = <MealSlotType>{...state.mealSlots};
+    if (!nextSet.add(slot)) {
+      nextSet.remove(slot);
+    }
+    final sorted =
+        nextSet.toList()..sort((a, b) => a.sortIndex.compareTo(b.sortIndex));
+    state = state.copyWith(
+      mealSlots: Set<MealSlotType>.of(sorted),
+      mealSlotsError: null,
       submitError: null,
       isRetryableError: false,
     );
@@ -243,6 +275,7 @@ final class RecipeFormNotifier
     state = state.copyWith(
       rows: clearedRows,
       titleError: null,
+      mealSlotsError: null,
       ingredientsListError: null,
       isSubmitting: true,
       submitError: null,
@@ -269,6 +302,7 @@ final class RecipeFormNotifier
           .execute(
             householdId: householdId,
             title: state.title,
+            mealSlots: state.mealSlots,
             ingredients: ingredientInputs,
             instructions: state.instructions,
           );
@@ -279,6 +313,7 @@ final class RecipeFormNotifier
             householdId: householdId,
             recipeId: existingRecipe.id,
             title: state.title,
+            mealSlots: state.mealSlots,
             ingredients: ingredientInputs,
             instructions: state.instructions,
           );
@@ -308,6 +343,12 @@ final class RecipeFormNotifier
             state = state.copyWith(
               isSubmitting: false,
               titleError: formatRecipeDomainFailureMessage(domainFailure),
+              isRetryableError: false,
+            );
+          case EmptyRecipeMealSlots():
+            state = state.copyWith(
+              isSubmitting: false,
+              mealSlotsError: formatRecipeDomainFailureMessage(domainFailure),
               isRetryableError: false,
             );
           case EmptyRecipeIngredients():

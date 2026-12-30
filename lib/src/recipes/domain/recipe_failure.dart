@@ -9,6 +9,10 @@ final class EmptyRecipeTitle extends RecipeFailure {
   const EmptyRecipeTitle();
 }
 
+final class EmptyRecipeMealSlots extends RecipeFailure {
+  const EmptyRecipeMealSlots();
+}
+
 final class EmptyRecipeIngredients extends RecipeFailure {
   const EmptyRecipeIngredients();
 }

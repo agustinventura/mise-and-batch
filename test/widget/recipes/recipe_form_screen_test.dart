@@ -9,6 +9,7 @@ import 'package:mise_and_batch/src/recipes/presentation/providers.dart';
 import 'package:mise_and_batch/src/recipes/presentation/recipe_form_screen.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/presentation/providers.dart';
 
@@ -26,6 +27,7 @@ Future<void> _pumpForm(
   required FakeRecipeRepository repository,
   required FakeRecipeUsageQuery usageQuery,
   required FakeSyncStatusPort syncStatus,
+  MealSlotType? initialCatalogFilter,
   RecipeId? recipeId,
   ValueChanged<Recipe>? onSaved,
 }) async {
@@ -37,6 +39,10 @@ Future<void> _pumpForm(
         recipeUsageQueryPortProvider.overrideWithValue(usageQuery),
         syncStatusPortProvider.overrideWithValue(syncStatus),
         idGeneratorPortProvider.overrideWithValue(SequentialIdGenerator()),
+        if (initialCatalogFilter != null)
+          selectedRecipeMealSlotFilterProvider.overrideWith(
+            (ref) => initialCatalogFilter,
+          ),
       ],
       child: MaterialApp(
         home: RecipeFormScreen(recipeId: recipeId, onSaved: onSaved ?? (_) {}),
@@ -68,9 +74,33 @@ Future<void> _selectUnit(
   expect(targetUnit.name, isNotEmpty);
 }
 
-Future<void> _scrollAndTap(WidgetTester tester, Finder finder) async {
+Future<void> _scrollToReveal(
+  WidgetTester tester,
+  Finder finder, {
+  double delta = -200,
+}) async {
+  await tester.pumpAndSettle();
+  if (finder.evaluate().isEmpty) {
+    final scrollable =
+        find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+    await tester.scrollUntilVisible(finder, delta, scrollable: scrollable);
+    await tester.pumpAndSettle();
+  }
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
+}
+
+Future<void> _scrollAndTap(
+  WidgetTester tester,
+  Finder finder, {
+  double delta = 200,
+}) async {
+  await _scrollToReveal(tester, finder, delta: delta);
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -100,6 +130,14 @@ void main() {
       await tester.enterText(
         find.byKey(const ValueKey('recipe_title_field')),
         'Tortilla española',
+      );
+      await _scrollAndTap(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_cena')),
+      );
+      await _scrollAndTap(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_almuerzo')),
       );
 
       // Fila 1: Patata — 500 g
@@ -151,6 +189,10 @@ void main() {
 
       expect(savedRecipe, isNotNull);
       expect(savedRecipe!.title, 'Tortilla española');
+      expect(savedRecipe!.mealSlots.toList(), [
+        MealSlotType.lunch,
+        MealSlotType.dinner,
+      ]);
       expect(savedRecipe!.instructions, 'Freír patatas y cuajar con huevo.');
       expect(savedRecipe!.ingredients, hasLength(3));
       expect(savedRecipe!.ingredients[0].name, 'Patata');
@@ -195,23 +237,80 @@ void main() {
 
       // Guardar con título vacío
       await _scrollAndTap(tester, find.text('Guardar receta'));
+      await _scrollToReveal(
+        tester,
+        find.text('Introduce un título para la receta.'),
+      );
       expect(find.text('Introduce un título para la receta.'), findsOneWidget);
       expect(find.text('Arroz'), findsOneWidget);
       expect(find.text('250'), findsOneWidget);
 
-      // Rellenar título y borrar la única fila
+      // Rellenar título, comprobar error sin franjas, luego seleccionar franja y borrar fila
       await tester.enterText(
         find.byKey(const ValueKey('recipe_title_field')),
         'Arroz sencillo',
+      );
+      await _scrollAndTap(tester, find.text('Guardar receta'));
+      await _scrollToReveal(
+        tester,
+        find.text('Selecciona al menos una franja de comida.'),
+      );
+      expect(
+        find.text('Selecciona al menos una franja de comida.'),
+        findsOneWidget,
+      );
+      await _scrollToReveal(tester, find.text('Arroz sencillo'));
+      expect(find.text('Arroz sencillo'), findsOneWidget);
+      expect(find.text('Arroz'), findsOneWidget);
+
+      await _scrollAndTap(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_almuerzo')),
+        delta: -200,
       );
       await _scrollAndTap(
         tester,
         find.byKey(const ValueKey('ingredient_row_1_remove')),
       );
       await _scrollAndTap(tester, find.text('Guardar receta'));
-
+      await _scrollToReveal(
+        tester,
+        find.text('Añade al menos un ingrediente.'),
+      );
       expect(find.text('Añade al menos un ingrediente.'), findsOneWidget);
+      await _scrollToReveal(tester, find.text('Arroz sencillo'));
       expect(find.text('Arroz sencillo'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'preselecciona la franja activa del filtro del catálogo al abrir formulario nuevo',
+    (tester) async {
+      final repository = FakeRecipeRepository();
+      final usageQuery = FakeRecipeUsageQuery();
+      final syncStatus = FakeSyncStatusPort();
+      addTearDown(() async {
+        await repository.dispose();
+        await usageQuery.dispose();
+        await syncStatus.dispose();
+      });
+
+      await _pumpForm(
+        tester,
+        repository: repository,
+        usageQuery: usageQuery,
+        syncStatus: syncStatus,
+        initialCatalogFilter: MealSlotType.dinner,
+      );
+
+      final dinnerChip = tester.widget<FilterChip>(
+        find.byKey(const ValueKey('recipe_meal_slot_cena')),
+      );
+      final lunchChip = tester.widget<FilterChip>(
+        find.byKey(const ValueKey('recipe_meal_slot_almuerzo')),
+      );
+      expect(dinnerChip.selected, isTrue);
+      expect(lunchChip.selected, isFalse);
     },
   );
 
@@ -237,6 +336,10 @@ void main() {
       await tester.enterText(
         find.byKey(const ValueKey('recipe_title_field')),
         'Sopa',
+      );
+      await _scrollAndTap(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_cena')),
       );
       await tester.enterText(
         find.byKey(const ValueKey('ingredient_row_1_name')),
@@ -314,6 +417,7 @@ void main() {
         id: const RecipeId('rec-edit-1'),
         householdId: _householdId,
         title: 'Pasta con tomate',
+        mealSlots: const {MealSlotType.lunch},
         ingredients: const [
           RecipeIngredientInput(
             id: RecipeIngredientId('ing-1'),
@@ -357,11 +461,19 @@ void main() {
         find.byKey(const ValueKey('recipe_title_field')),
         'Pasta con tomate y albahaca',
       );
+      await _scrollAndTap(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_cena')),
+      );
       await _scrollAndTap(tester, find.text('Guardar receta'));
 
       expect(updatedRecipe, isNotNull);
       expect(updatedRecipe!.id, existing.id);
       expect(updatedRecipe!.title, 'Pasta con tomate y albahaca');
+      expect(updatedRecipe!.mealSlots.toList(), [
+        MealSlotType.lunch,
+        MealSlotType.dinner,
+      ]);
     },
   );
 
@@ -391,6 +503,10 @@ void main() {
         find.byKey(const ValueKey('recipe_title_field')),
         'Lentejas',
       );
+      await _scrollAndTap(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_almuerzo')),
+      );
       await tester.enterText(
         find.byKey(const ValueKey('ingredient_row_1_name')),
         'Lentejas pardinas',
@@ -412,10 +528,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Reintentar'), findsOneWidget);
+      expect(find.text('Cocer a fuego lento.'), findsOneWidget);
+      await _scrollToReveal(tester, find.text('Lentejas'));
       expect(find.text('Lentejas'), findsOneWidget);
       expect(find.text('Lentejas pardinas'), findsOneWidget);
       expect(find.text('300'), findsOneWidget);
-      expect(find.text('Cocer a fuego lento.'), findsOneWidget);
 
       repository.nextWriteFailure = null;
       await _scrollAndTap(tester, find.text('Reintentar'));

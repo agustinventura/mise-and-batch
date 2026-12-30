@@ -310,6 +310,31 @@ enum CanonicalUnit {
 }
 ```
 
+#### `meal_slot_type.dart`
+
+Añadido en `C1.1` en `shared/domain/` para que tanto `recipes` como `weekly_menu` compartan las 4 franjas canónicas sin romper el DAG `G4`:
+
+```dart
+enum MealSlotType {
+  breakfast('desayuno', 0),
+  lunch('almuerzo', 1),
+  snack('merienda', 2),
+  dinner('cena', 3);
+
+  const MealSlotType(this.dbCode, this.sortIndex);
+
+  final String dbCode;
+  final int sortIndex;
+
+  static MealSlotType? fromDbCode(String code) {
+    for (final slot in values) {
+      if (slot.dbCode == code) return slot;
+    }
+    return null;
+  }
+}
+```
+
 #### `quantity.dart` y `quantity_failure.dart`
 
 Para cumplir la aritmética decimal exacta de [ADR-002](../adrs/ADR-002-stack-tecnologico-y-plataforma-de-cliente.md) y la columna `NUMERIC(12, 4)` de [ADR-003](../adrs/ADR-003-persistencia-y-diseno-del-almacenamiento.md) sin `double` binario:
@@ -426,7 +451,7 @@ abstract interface class DiagnosticLogger {
   - `extension type const RecipeIngredientId(String value) {}`
 - **Entidades (`domain/recipe.dart`, `domain/recipe_ingredient.dart`):**
   - `RecipeIngredient`: `id`, `name` (no vacío tras `trim()`), `unit` (`CanonicalUnit`), `quantity` (`Quantity?`, obligatorio y `> 0` si `unit.isNumeric`, estrictamente `null` si `unit == CanonicalUnit.toTaste`), `sortOrder` (`>= 0`).
-  - `Recipe`: `id`, `householdId`, `title` (no vacío tras `trim()`), `ingredients` (`List<RecipeIngredient>`, `isNotEmpty`), `instructions` (`String`, opcional, `''` por defecto), `createdAt` (`DateTime` UTC).
+  - `Recipe`: `id`, `householdId`, `title` (no vacío tras `trim()`), `mealSlots` (`Set<MealSlotType>`, `1..4` no vacío, almacenado en orden canónico por `sortIndex`), `ingredients` (`List<RecipeIngredient>`, `isNotEmpty`), `instructions` (`String`, opcional, `''` por defecto), `createdAt` (`DateTime` UTC).
   - Factoría pura `Recipe.create(...)` devolviendo `Result<Recipe, RecipeFailure>` que valida todos los invariantes en una sola pasada determinista.
 - **Fallos (`domain/recipe_failure.dart`):**
   ```dart
@@ -436,6 +461,10 @@ abstract interface class DiagnosticLogger {
 
   final class EmptyRecipeTitle extends RecipeFailure {
     const EmptyRecipeTitle();
+  }
+
+  final class EmptyRecipeMealSlots extends RecipeFailure {
+    const EmptyRecipeMealSlots();
   }
 
   final class EmptyRecipeIngredients extends RecipeFailure {
@@ -494,8 +523,8 @@ abstract interface class DiagnosticLogger {
   ```
   *(Nota: en el Hito 0.1 `T1.1`–`T1.5`, antes de existir `weekly_menu`, `lib/app/di_overrides.dart` inyecta un adaptador nulo `AlwaysUnusedRecipeUsageQuery` que devuelve `false`, sustituido en el Hito 0.2 `T2.5` por la implementación real de `weekly_menu`).*
 - **Casos de uso (`application/`):**
-  - `CreateRecipeUseCase` (`CU-02`): valida entrada con `Recipe.create(...)`, genera `RecipeId` y `RecipeIngredientId` con `IdGeneratorPort` y persiste mediante `RecipeRepositoryPort.saveRecipe`.
-  - `UpdateRecipeUseCase` (`CU-03.1`, `CU-03.3`): consulta `RecipeUsageQueryPort.isRecipeInActiveMenu`; si es `true` devuelve `Failure(BusinessFailure(RecipeInUseInActiveMenu(id)))`; si es `false`, valida `Recipe.create(...)` y llama a `saveRecipe` (donde PostgreSQL protege además la carrera concurrente con `FOR UPDATE` + `SQLSTATE 23503`).
+  - `CreateRecipeUseCase` (`CU-02`): recibe `title`, `mealSlots`, `ingredients` e `instructions`; valida entrada con `Recipe.create(...)`, genera `RecipeId` y `RecipeIngredientId` con `IdGeneratorPort` y persiste mediante `RecipeRepositoryPort.saveRecipe`.
+  - `UpdateRecipeUseCase` (`CU-03.1`, `CU-03.3`): recibe `recipeId`, `title`, `mealSlots`, `ingredients` e `instructions`; consulta `RecipeUsageQueryPort.isRecipeInActiveMenu`; si es `true` devuelve `Failure(BusinessFailure(RecipeInUseInActiveMenu(id)))`; si es `false`, valida `Recipe.create(...)` y llama a `saveRecipe` (donde PostgreSQL protege además la carrera concurrente con `FOR UPDATE` + `SQLSTATE 23503`).
   - `DeleteRecipeUseCase` (`CU-03.2`, `CU-03.3`): verifica `RecipeUsageQueryPort.isRecipeInActiveMenu` y llama a `deleteRecipe` (protegido igualmente por `ON DELETE RESTRICT` + `SQLSTATE 23503`).
 
 ### 3.4. Módulo `weekly_menu` (`lib/src/weekly_menu/`)
@@ -504,7 +533,7 @@ abstract interface class DiagnosticLogger {
   - `extension type const AssignmentId(String value) {}`
 - **Value Objects (`domain/meal_slot.dart`, `domain/multiplier.dart`):**
   - `enum DayOfWeek { monday(1), tuesday(2), wednesday(3), thursday(4), friday(5), saturday(6), sunday(7); }`
-  - `enum MealSlotType { breakfast('desayuno', 0), lunch('almuerzo', 1), snack('merienda', 2), dinner('cena', 3); }`
+  - Reutiliza `MealSlotType` de `shared/domain/meal_slot_type.dart` (`C1.1`).
   - `final class MealSlot { const MealSlot(this.dayOfWeek, this.slotType); ... }` — 28 huecos canónicos ordenados por `(dayOfWeek.isoNumber, slotType.sortIndex)`.
   - `enum Multiplier { half(tenths: 5, dbValue: '0.5'), single(tenths: 10, dbValue: '1.0'), doubleBatch(tenths: 20, dbValue: '2.0'); }`
 - **Entidades (`domain/dish_assignment.dart`, `domain/active_weekly_menu.dart`):**
@@ -1139,6 +1168,12 @@ GRANT EXECUTE ON FUNCTION
 TO authenticated;
 ```
 
+#### Migración aditiva `C1.1` (`supabase/migrations/20261230000001_recipe_meal_slots.sql`)
+
+- Añade `meal_slots text[] NOT NULL` a `public.recipes` (con `DEFAULT ARRAY['almuerzo']::text[]` transitorio seguido de `DROP DEFAULT`).
+- Añade `CONSTRAINT chk_recipes_meal_slots CHECK (cardinality(meal_slots) BETWEEN 1 AND 4 AND meal_slots <@ ARRAY['desayuno', 'almuerzo', 'merienda', 'cena']::text[] AND array_position(meal_slots, NULL) IS NULL)`.
+- Elimina la firma anterior de 5 parámetros de `public.save_recipe_with_ingredients` (`DROP FUNCTION`) y la reemplaza por la firma de 6 parámetros añadiendo `p_meal_slots text[]` (valida `INVALID_RECIPE_MEAL_SLOTS` con `SQLSTATE 22023`, deduplica y ordena canónicamente), reaplicando `REVOKE ALL ... FROM PUBLIC, anon` y `GRANT EXECUTE ... TO authenticated`.
+
 ### 4.2. Seed determinista local (`supabase/seed.sql`)
 
 Ejecutado automáticamente por `supabase db reset` en local y CI ([ADR-008](../adrs/ADR-008-entorno-local-datos-iniciales-y-distribucion-a-dispositivos.md)), inicializa con UUIDs fijos deterministas:
@@ -1255,22 +1290,24 @@ Todas las escrituras se ejecutan con **`timeout(Duration(seconds: 6))`** y polí
 
 #### Vista 2: Catálogo, Detalle y Formulario de Recetas (`lib/src/recipes/presentation/`)
 
-- **`RecipeCatalogScreen` (`/recipes`, `CU-02`, `CU-03`):**
-  - Listado alfabético simple de recetas mostrando título y número de ingredientes. Estado vacío guiado si aún no hay recetas.
+- **`RecipeCatalogScreen` (`/recipes`, `CU-02`, `CU-03`, `CU-03.4`):**
+  - Barra horizontal fija de `ChoiceChip`s con contadores (`Todas (N)`, `Desayuno (N)`, `Almuerzo (N)`, `Merienda (N)`, `Cena (N)`), respaldada por `selectedRecipeMealSlotFilterProvider` (`StateProvider<MealSlotType?>`) para conservar el filtro al volver del detalle.
+  - Listado alfabético filtrado mostrando título y subtítulo compacto (`"Almuerzo · Cena · N ingredientes"`). Estado vacío guiado si no hay recetas, o estado vacío filtrado (*"No hay recetas para <Franja>"* con botón **"Ver todas"**) si la franja seleccionada no tiene coincidencias.
   - `FloatingActionButton` inferior derecho (*"Nueva receta"*) que dispara `onCreateRecipe`.
   - Toque en una receta dispara `onOpenRecipe(recipe.id)`.
 - **`RecipeDetailScreen` (`/recipes/:recipeId`, `CU-03`):**
-  - Muestra título, lista estructurada de ingredientes formateados (`"Patata — 500 g"`, `"Sal — al gusto"`) y bloque de instrucciones (oculto o con texto discreto *"Sin instrucciones"* si está vacío).
+  - Muestra título, `Wrap` de `Chip`s pasivos con las franjas asignadas en orden canónico (`mealSlotLabel` en `shared/presentation/meal_slot_formatter.dart`), lista estructurada de ingredientes formateados (`"Patata — 500 g"`, `"Sal — al gusto"`) y bloque de instrucciones (oculto o con texto discreto *"Sin instrucciones"* si está vacío).
   - Observa `isRecipeInActiveMenuProvider(recipeId)`:
     - Si es `true` (`CU-03.3`): muestra un banner informativo fijo (*"Esta receta está asignada al menú semanal activo. Retírala primero del menú para poder editarla o eliminarla."*) y deshabilita visual y funcionalmente los botones **Editar** y **Eliminar**.
     - Si es `false`: habilita **Editar** (`onEditRecipe(recipeId)`) y **Eliminar** (abre `AlertDialog` de confirmación antes de ejecutar `DeleteRecipeUseCase`, `CU-03.2`).
 - **`RecipeFormScreen` (`/recipes/new` y `/recipes/:recipeId/edit`, `CU-02`, `CU-03.1`):**
   - Controlado por `RecipeFormNotifier` (`AutoDisposeNotifier<RecipeFormDraftState>`):
-    - `RecipeFormDraftState`: `title`, `instructions`, `List<IngredientRowDraft> rows`, `titleError`, `ingredientsListError`, `isSubmitting`, `submitError`.
+    - `RecipeFormDraftState`: `title`, `Set<MealSlotType> mealSlots`, `instructions`, `List<IngredientRowDraft> rows`, `titleError`, `mealSlotsError`, `ingredientsListError`, `isSubmitting`, `submitError`.
     - `IngredientRowDraft`: `localRowId` (clave estable `ValueKey`), `name`, `CanonicalUnit unit` (defecto `CanonicalUnit.units`), `quantityText`, `nameError`, `quantityError`.
+  - **Bloque «Franjas de comida» (`C1.1`):** 4 `FilterChip` multi-selección (`Desayuno`, `Almuerzo`, `Merienda`, `Cena`) bajo el título. En alta nueva, si `selectedRecipeMealSlotFilterProvider` tiene una franja seleccionada, arranca con esa franja premarcada; si está en `Todas`, arranca vacío.
   - **Comportamiento obligatorio en `"al gusto"` (`CU-02.4`):** al cambiar `unit` a `CanonicalUnit.toTaste`, el controlador limpia inmediatamente `quantityText = ''` y `quantityError = null`; la fila oculta el `TextField` numérico mostrando una etiqueta pasiva `"Sin cantidad"`.
   - Botón **"+ Añadir ingrediente"** añade una fila vacía nueva; cada fila permite eliminarse (si queda 1 fila, el formulario valida que al guardar haya al menos 1 ingrediente válido).
-  - **Preservación ante errores (`CU-02.2`, `CU-02.3` y fallos de red):** nunca descarta los textos introducidos; muestra los errores inline junto al título o la fila exacta afectada, y ante fallo de red ofrece **"Reintentar"** conservando el borrador completo.
+  - **Preservación ante errores (`CU-02.2`, `CU-02.3` y fallos de red):** nunca descarta los textos ni las franjas seleccionadas; muestra los errores inline junto al título, el bloque de franjas o la fila exacta afectada, y ante fallo de red ofrece **"Reintentar"** conservando el borrador completo.
 
 #### Vista 3: Tablero Semanal 7×4 (`lib/src/weekly_menu/presentation/`)
 
@@ -1284,7 +1321,7 @@ Todas las escrituras se ejecutan con **`timeout(Duration(seconds: 6))`** y polí
     - CTA primario **"Generar lista"** (o **"Regenerar lista"** cuando `WeeklyMenuCyclePort.watchHasGeneratedMenuItems` emita `true`): ejecuta `WeeklyMenuCyclePort.generateShoppingList` y, al confirmarse, invoca `onShoppingListGenerated` navegando a `/shopping-list` (`CU-06`).
     - Acción secundaria **"Nuevo menú"**: abre `AlertDialog` obligatorio (*"¿Empezar un nuevo menú semanal? Se vaciarán todos los platos del tablero y se eliminarán de la lista solo los productos ya comprados. Los productos pendientes se conservarán."*) con botones **Cancelar** (`CU-09.1`) y **Confirmar** (`CU-09.2`), ejecutando `WeeklyMenuCyclePort.startNewWeeklyMenu`.
 - **`DishAssignmentBottomSheet` (`CU-04`):**
-  - Lista simple de recetas del catálogo del hogar (si el catálogo está vacío, mensaje guiando a crear la primera receta en la pestaña *Recetas*).
+  - Lista de recetas del catálogo del hogar pre-filtrada por la franja del hueco pulsado, con chips superiores para cambiar de franja o elegir **«Todas»** a un toque (si el catálogo está vacío, mensaje guiando a crear la primera receta en la pestaña *Recetas*).
   - `SegmentedButton<Multiplier>` con `0,5x`, `1x` (por defecto) y `2x`.
   - Grupo de `FilterChip` para los miembros del hogar (`1:N`), con **todos marcados por defecto** (plato compartido). Impide desmarcar el último miembro o muestra aviso inline si quedan 0 seleccionados (`EmptyAssignedMembers`).
   - Botón **Añadir al hueco** deshabilitado mientras envía (`timeout 6 s`), conservando la selección si falla la red.
@@ -1317,6 +1354,7 @@ La función `formatFailureMessage` vive exclusivamente en `presentation/` (nunca
 | Subtipo de fallo (`domain`) | Mensaje claro en español en UI | Superficie visual |
 | --- | --- | --- |
 | `EmptyRecipeTitle` | *"Introduce un título para la receta."* | Error inline en campo título |
+| `EmptyRecipeMealSlots` | *"Selecciona al menos una franja de comida."* | Error inline bajo chips de franjas |
 | `EmptyRecipeIngredients` | *"Añade al menos un ingrediente."* | Aviso inline sobre bloque de ingredientes |
 | `EmptyIngredientName` | *"Introduce el nombre del ingrediente."* | Error inline en la fila `index` |
 | `InvalidQuantityFormat` / `NonPositiveQuantity` | *"Introduce una cantidad mayor que cero."* | Error inline en el campo cantidad |
@@ -1348,13 +1386,14 @@ Cumpliendo [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-
 | --- | --- | --- | --- | --- |
 | `CU-01.1` | `cu01_perfil.feature` | `@hito-0.1 @CU-01` | `SelectActiveProfileUseCase`, `ActiveProfileStorePort` | N1 BDD, N2 Widget, N3 Prefs, N4 E2E |
 | `CU-01.2` | `cu01_perfil.feature` | `@hito-0.1 @CU-01` | `SelectActiveProfileUseCase` (cambio rápido sin pérdida) | N1 BDD, N2 Widget, N4 E2E |
-| `CU-02.1` | `cu02_crear_receta.feature` | `@hito-0.1 @CU-02` | `CreateRecipeUseCase`, `Recipe.create` | N1 BDD, N2 Widget, N3 RPC, N4 E2E |
-| `CU-02.2` | `cu02_crear_receta.feature` | `@hito-0.1 @CU-02` | `EmptyRecipeTitle`, `EmptyRecipeIngredients`, `EmptyIngredientName` | N1 BDD, N2 Widget, N3 CHECK |
+| `CU-02.1` | `cu02_crear_receta.feature` | `@hito-0.1 @CU-02` | `CreateRecipeUseCase`, `Recipe.create` (incl. `mealSlots` `1..4`) | N1 BDD, N2 Widget, N3 RPC, N4 E2E |
+| `CU-02.2` | `cu02_crear_receta.feature` | `@hito-0.1 @CU-02` | `EmptyRecipeTitle`, `EmptyRecipeMealSlots`, `EmptyRecipeIngredients`, `EmptyIngredientName` | N1 BDD, N2 Widget, N3 CHECK |
 | `CU-02.3` | `cu02_crear_receta.feature` | `@hito-0.1 @CU-02` | `NonPositiveQuantity`, `InvalidQuantityFormat` | N1 BDD, N2 Widget, N3 CHECK |
 | `CU-02.4` | `cu02_crear_receta.feature` | `@hito-0.1 @CU-02` | `QuantityNotAllowedForToTaste`, ocultación en formulario | N1 BDD, N2 Widget, N3 CHECK |
-| `CU-03.1` | `cu03_gestionar_recetas.feature` | `@hito-0.1 @CU-03` | `UpdateRecipeUseCase` (receta libre) | N1 BDD, N2 Widget, N3 RPC, N4 E2E |
+| `CU-03.1` | `cu03_gestionar_recetas.feature` | `@hito-0.1 @CU-03` | `UpdateRecipeUseCase` (receta libre, incl. `mealSlots`) | N1 BDD, N2 Widget, N3 RPC, N4 E2E |
 | `CU-03.2` | `cu03_gestionar_recetas.feature` | `@hito-0.1 @CU-03` | `DeleteRecipeUseCase` (receta libre) | N1 BDD, N2 Widget, N3 SQL, N4 E2E |
 | `CU-03.3` | `cu03_gestionar_recetas.feature` | `@hito-0.2 @CU-03` | `RecipeUsageQueryPort`, `RecipeInUseInActiveMenu`, `FOR UPDATE` + `RESTRICT` | N1 BDD, N2 Widget, N3 SQL/RPC, N4 E2E |
+| `CU-03.4` | `cu03_gestionar_recetas.feature` | `@hito-0.1 @CU-03` | Filtrado de catálogo por `MealSlotType` con contadores y estado vacío filtrado | N1 BDD, N2 Widget, N4 E2E |
 | `CU-04.1` | `cu04_asignar_menu.feature` | `@hito-0.2 @CU-04` | `AssignDishToSlotUseCase` (`1x`, todos los miembros `1..N`) | N1 BDD, N2 Widget, N3 RPC, N4 E2E |
 | `CU-04.2` | `cu04_asignar_menu.feature` | `@hito-0.2 @CU-04` | Apilado `PH-10` en mismo hueco + etiquetas por miembro | N1 BDD, N2 Widget, N3 RPC, N4 E2E (2.º cliente) |
 | `CU-04.3` | `cu04_asignar_menu.feature` | `@hito-0.2 @CU-04` | Multiplicador `2x` en tablero y escalado | N1 BDD, N2 Widget, N3 RPC, N4 E2E |
@@ -1377,7 +1416,7 @@ Cumpliendo [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-
 | `CU-10.3` | `cu10_ajuste_cantidad.feature` | `@hito-0.3 @CU-10` | Bloqueo de ajuste en `"al gusto"` y en ítems comprados | N1 BDD, N2 Widget, N3 SQL guard |
 | `CU-10.4` | `cu10_ajuste_cantidad.feature` | `@hito-0.3 @CU-10` | Regeneración sobrescribe ajuste previo en pendiente de menú | N1 BDD, N3 RPC, N4 E2E |
 
-*(Total: 30 escenarios — 8 en Hito 0.1, 6 en Hito 0.2, 16 en Hito 0.3 — complementados por TDD unitario de `Quantity` (`0,1 + 0,2`, `1,2 - 0,4`, `0,25 × 0,5 = 0,125 → 0,12`, umbral `999`/`1000`), `DiagnosticLogger` (redacción de secretos) y degradación honesta sin red).*
+*(Total: 31 escenarios — 9 en Hito 0.1, 6 en Hito 0.2, 16 en Hito 0.3 — complementados por TDD unitario de `Quantity` (`0,1 + 0,2`, `1,2 - 0,4`, `0,25 × 0,5 = 0,125 → 0,12`, umbral `999`/`1000`), `MealSlotType`, `DiagnosticLogger` (redacción de secretos) y degradación honesta sin red).*
 
 ### 7.3. Fakes de contrato, Contract Tests y reglas `G1`–`G5`
 

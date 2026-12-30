@@ -15,8 +15,8 @@ Poner en uso real en casa (*dogfooding*) el bucle completo **Receta → Menú Se
 | Área | Incluido en este Slice | Fuera de alcance (Slice destino) |
 | :---- | :---- | :---- |
 | **Acceso y hogar** | **Un hogar con capacidad para múltiples adultos (relación 1:N) inicializado con dos perfiles fijos preconfigurados y un selector rápido de perfil.** | **Registro, inicio de sesión e invitaciones por enlace mágico PH-7 (Slice 3).** |
-| **Catálogo de recetas** | **Crear, consultar, editar y eliminar recetas con título, ingredientes estructurados en 7 unidades canónicas e instrucciones en texto libre; bloqueo de edición y borrado mientras la receta esté en uso en el menú activo.** | **Otros campos opcionales avanzados como notas o etiquetas (Slice 1); diccionario y autocompletado PH-2 (Slice 1); diálogo de propagación al editar o borrar recetas PH-1 (Slice 2).** |
-| **Planificación semanal** | **Menú único activo de 7 días (lunes a domingo) con 4 franjas diarias, asignación por toque, apilado de múltiples recetas por hueco (PH-10), multiplicadores (0,5x, 1x, 2x) y asignación explícita N:M a uno o más miembros (por defecto todos los miembros del hogar).** | **Horizontes flexibles de 14 días o personalizados, bandeja inferior con arrastrar y soltar PH-3 y repetición rápida PH-4 (Slice 1); menú de ejemplo inicial (Slice 3).** |
+| **Catálogo de recetas** | **Crear, consultar, editar y eliminar recetas con título, clasificación obligatoria en una o más franjas canónicas (`Desayuno`, `Almuerzo`, `Merienda`, `Cena`), ingredientes estructurados en 7 unidades canónicas e instrucciones en texto libre; filtrado del catálogo por franja de comida; bloqueo de edición y borrado mientras la receta esté en uso en el menú activo.** | **Otros campos opcionales avanzados como notas o etiquetas libres (Slice 1); buscador por texto libre (Slice 1); diccionario y autocompletado PH-2 (Slice 1); diálogo de propagación al editar o borrar recetas PH-1 (Slice 2).** |
+| **Planificación semanal** | **Menú único activo de 7 días (lunes a domingo) con 4 franjas diarias, asignación por toque con selector rápido pre-filtrado por la franja del hueco (con opción de ver todas las recetas), apilado de múltiples recetas por hueco (PH-10), multiplicadores (0,5x, 1x, 2x) y asignación explícita N:M a uno o más miembros (por defecto todos los miembros del hogar).** | **Horizontes flexibles de 14 días o personalizados, bandeja inferior con arrastrar y soltar PH-3 y repetición rápida PH-4 (Slice 1); menú de ejemplo inicial (Slice 3).** |
 | **Lista y compra** | **Lista única y continua, consolidación con conversión métrica automática (g ↔ kg, ml ↔ l), convivencia sin error de magnitudes incompatibles, ajuste manual de cantidad en ítems pendientes del menú (gestión mínima de despensa), ítems libres manuales (PH-6), tachado compartido en tiempo real, regeneración parcial y limpieza de comprados al abrir un nuevo menú.** | **Pantalla intermedia de Revisión de Despensa (Slice 1); operación completa sin conexión PH-9, recálculo diferencial PH-5 y diagnósticos accionables de unidades (Slice 2).** |
 | **Aprendizaje y avisos** | **Observación directa en dos compras semanales reales y registro manual en Friction Log.** | **Notificaciones asíncronas PH-8, telemetría de activación y reporte integrado (Slice 3); analítica de abandono y retención longitudinal (Slice 4).** |
 
@@ -30,7 +30,9 @@ Para que el producto y el código hablen exactamente el mismo idioma desde el pr
 
 * **Miembro:** Cada uno de los adultos que pertenecen a un hogar, identificado por su nombre visible. Permite indicar quién está operando en el dispositivo y etiquetar opcionalmente platos individuales en el menú.
 
-* **Receta:** Preparación culinaria reutilizable perteneciente al catálogo del hogar. Se compone de un **título** identificativo en texto, una lista de uno o más **ingredientes** estructurados y un bloque de texto con las **instrucciones** de preparación.
+* **Franja de Comida:** Cada una de las 4 franjas canónicas diarias admitidas por la aplicación (**Desayuno**, **Almuerzo**, **Merienda** y **Cena**). Se utiliza tanto para estructurar los huecos del menú semanal como para clasificar y filtrar el catálogo de recetas.
+
+* **Receta:** Preparación culinaria reutilizable perteneciente al catálogo del hogar. Se compone de un **título** identificativo en texto, un conjunto no vacío (`1..4`) de **franjas de comida** a las que pertenece, una lista de uno o más **ingredientes** estructurados y un bloque de texto con las **instrucciones** de preparación.
 
 * **Ingrediente de Receta:** Cada componente necesario para preparar una receta base (equivalente a 1x). Se define por un nombre, una unidad elegida dentro del conjunto canónico y una cantidad positiva obligatoria, salvo cuando la unidad es "al gusto".
 
@@ -52,7 +54,7 @@ Para que el producto y el código hablen exactamente el mismo idioma desde el pr
 
 * Un **Hogar** tiene uno o más **Miembros**, un catálogo de **Recetas**, un único **Menú Semanal Activo** y una única **Lista de la Compra**.
 
-* Una **Receta** debe tener un **título** no vacío y al menos un ingrediente válido; no puede existir una receta sin ingredientes. Las **instrucciones** son un texto libre opcional para no frenar el alta de preparaciones sencillas.
+* Una **Receta** debe tener un **título** no vacío, al menos una **franja de comida** (`1..4` de las 4 franjas canónicas) y al menos un ingrediente válido; no puede existir una receta sin franjas ni sin ingredientes. Las **instrucciones** son un texto libre opcional para no frenar el alta de preparaciones sencillas. La clasificación por franja orienta y filtra el catálogo y el selector del tablero semanal, pero no prohíbe asignar una receta a una franja distinta si el hogar lo desea.
 
 * Un **Ingrediente** con unidad distinta de "al gusto" exige siempre una cantidad estrictamente mayor que cero; un ingrediente con unidad "al gusto" nunca tiene cantidad numérica.
 
@@ -152,11 +154,11 @@ Cada caso de uso describe una acción completa del usuario en lenguaje de negoci
 
 ### CU-02: Crear una receta en el catálogo del hogar
 
-**Descripción:** Permite dar de alta una nueva receta con su título, su lista de ingredientes estructurados usando las 7 unidades canónicas y sus instrucciones en texto libre.
+**Descripción:** Permite dar de alta una nueva receta con su título, una o más franjas de comida canónicas (`1..4`), su lista de ingredientes estructurados usando las 7 unidades canónicas y sus instrucciones en texto libre.
 
-* **Escenario 2.1 — Alta válida con ingredientes numéricos, "al gusto" e instrucciones:** *Dado* que el usuario está en el formulario de nueva receta, *cuando* introduce el título "Tortilla de patatas", los ingredientes "Patata — 500 gramos", "Huevo — 4 unidades" y "Sal — al gusto" y las instrucciones "Freír las patatas, batir los huevos, mezclar y cuajar en sartén" y guarda, *entonces* la receta queda disponible en el catálogo compartido del hogar para todos sus miembros.
+* **Escenario 2.1 — Alta válida con franjas, ingredientes numéricos, "al gusto" e instrucciones:** *Dado* que el usuario está en el formulario de nueva receta, *cuando* introduce el título "Tortilla de patatas", selecciona las franjas "Almuerzo" y "Cena", los ingredientes "Patata — 500 gramos", "Huevo — 4 unidades" y "Sal — al gusto" y las instrucciones "Freír las patatas, batir los huevos, mezclar y cuajar en sartén" y guarda, *entonces* la receta queda disponible en el catálogo compartido del hogar para todos sus miembros con ambas franjas asignadas.
 
-* **Escenario 2.2 — Rechazo por datos obligatorios incompletos:** *Dado* que el usuario intenta guardar una receta sin título o sin ningún ingrediente, *cuando* confirma el guardado, *entonces* el sistema impide guardar e indica qué campo obligatorio falta.
+* **Escenario 2.2 — Rechazo por datos obligatorios incompletos:** *Dado* que el usuario intenta guardar una receta sin título, sin ninguna franja de comida seleccionada o sin ningún ingrediente, *cuando* confirma el guardado, *entonces* el sistema impide guardar e indica qué campo obligatorio falta.
 
 * **Escenario 2.3 — Validación de cantidad numérica:** *Dado* que el usuario añade un ingrediente con una unidad distinta de "al gusto" (por ejemplo, gramos) y deja la cantidad vacía, en cero o negativa, *cuando* intenta guardar la receta, *entonces* el sistema rechaza el ingrediente exigiendo una cantidad positiva.
 
@@ -166,15 +168,17 @@ Cada caso de uso describe una acción completa del usuario en lenguaje de negoci
 
 **Descripción:** Permite revisar las recetas existentes del hogar, modificarlas o eliminarlas, protegiendo la integridad del menú activo cuando la receta está asignada.
 
-* **Escenario 3.1 — Edición de una receta libre:** *Dado* que la receta "Ensalada mixta" existe en el catálogo y no está asignada a ningún hueco del menú activo, *cuando* el usuario cambia su título, modifica sus ingredientes o actualiza sus instrucciones y guarda, *entonces* el catálogo refleja inmediatamente la versión actualizada para todo el hogar.
+* **Escenario 3.1 — Edición de una receta libre:** *Dado* que la receta "Ensalada mixta" existe en el catálogo y no está asignada a ningún hueco del menú activo, *cuando* el usuario cambia su título, actualiza sus franjas de comida, modifica sus ingredientes o actualiza sus instrucciones y guarda, *entonces* el catálogo refleja inmediatamente la versión actualizada para todo el hogar.
 
 * **Escenario 3.2 — Eliminación de una receta libre:** *Dado* que la receta "Sopa rápida" no está asignada a ningún hueco del menú activo, *cuando* el usuario solicita eliminarla y confirma, *entonces* desaparece del catálogo del hogar.
 
 * **Escenario 3.3 — Bloqueo de edición y borrado de receta en uso:** *Dado* que la receta "Lentejas" está asignada al menos a un hueco del menú activo, *cuando* el usuario intenta editarla o eliminarla desde el catálogo, *entonces* el sistema bloquea la acción y muestra un aviso indicando que primero debe retirarla del menú activo.
 
+* **Escenario 3.4 — Filtrado del catálogo por franja de comida:** *Dado* un catálogo con recetas asignadas a distintas franjas (por ejemplo, "Tostadas" en Desayuno, "Lentejas" en Almuerzo y "Tortilla" en Almuerzo y Cena), *cuando* el usuario selecciona el filtro "Almuerzo", *entonces* solo se muestran "Lentejas" y "Tortilla"; si selecciona una franja sin recetas (por ejemplo, "Merienda"), el sistema informa que no hay recetas para esa franja y ofrece volver a ver todas.
+
 ### CU-04: Asignar y apilar recetas en el tablero semanal (PH-10)
 
-**Descripción:** Permite planificar cualquiera de los 28 huecos de la semana asignando una o varias recetas coexistentes, eligiendo su multiplicador y el conjunto no vacío (`1..N`) de miembros al que va dirigido ese plato (por defecto todos los miembros del hogar = plato compartido).
+**Descripción:** Permite planificar cualquiera de los 28 huecos de la semana asignando una o varias recetas coexistentes, abriendo el selector rápido pre-filtrado por la franja del hueco (con opción a un toque de ver todas las recetas), eligiendo su multiplicador y el conjunto no vacío (`1..N`) de miembros al que va dirigido ese plato (por defecto todos los miembros del hogar = plato compartido).
 
 * **Escenario 4.1 — Asignación básica compartida con multiplicador por defecto:** *Dado* que el hueco "Lunes — Almuerzo" está vacío, *cuando* el usuario pulsa añadir y selecciona "Lentejas" con multiplicador 1x manteniendo seleccionados todos los miembros del hogar, *entonces* la receta aparece asignada en "Lunes — Almuerzo" como plato compartido de ración base vinculado a todos los miembros del hogar.
 
@@ -270,15 +274,15 @@ La experiencia del Slice 0 se articula en **cuatro vistas mínimas**, accesibles
 
 * **Propósito:** Mantener el inventario vivo de recetas caseras con ingredientes estructurados.
 
-* **Qué ve y hace el usuario:** Ve el listado alfabético o simple de recetas del hogar y un botón claro para añadir una nueva receta. Al abrir una receta puede ver su título, sus ingredientes y sus instrucciones y, si no está asignada al menú activo, editarla o eliminarla; si está en uso, ve el aviso de bloqueo. El formulario solicita el título de la receta, filas de ingredientes (nombre, unidad de las 7 canónicas y cantidad, ocultando o desactivando la cantidad cuando se elige "al gusto") y un campo de texto libre para las instrucciones.
+* **Qué ve y hace el usuario:** Ve una barra horizontal fija de chips de filtro con contadores (`Todas`, `Desayuno`, `Almuerzo`, `Merienda`, `Cena`), un listado alfabético de las recetas que coinciden con la franja seleccionada (mostrando título, resumen de franjas y número de ingredientes) y un botón claro para añadir una nueva receta (que preselecciona la franja si hay un filtro activo). Si una franja no tiene recetas, se muestra un aviso específico con acción para volver a ver todas. Al abrir una receta puede ver su título, sus franjas de comida, sus ingredientes y sus instrucciones y, si no está asignada al menú activo, editarla o eliminarla; si está en uso, ve el aviso de bloqueo. El formulario solicita el título de la receta, un selector multi-opción de las 4 franjas canónicas, filas de ingredientes (nombre, unidad de las 7 canónicas y cantidad, ocultando o desactivando la cantidad cuando se elige "al gusto") y un campo de texto libre para las instrucciones.
 
-* **Relación con el dominio:** Conecta con *Receta*, *Ingrediente de Receta* y *Unidad Canónica*.
+* **Relación con el dominio:** Conecta con *Receta*, *Franja de Comida*, *Ingrediente de Receta* y *Unidad Canónica*.
 
 ### 6.3. Vista 3: Tablero Semanal (7 días x 4 huecos)
 
 * **Propósito:** Componer el menú semanal entre los miembros del hogar sin gestos complejos.
 
-* **Qué ve y hace el usuario:** Recorre los 7 días (lunes a domingo) mediante una lista vertical por días o selector superior por día, mostrando las 4 franjas (Desayuno, Almuerzo, Merienda, Cena) apiladas. Cada hueco enseña los platos asignados con su multiplicador (0,5x, 1x, 2x) y los miembros asignados (mostrándose como compartido si incluye a todos los miembros del hogar), una acción directa para retirar cada plato y un botón "+" para añadir otro plato abriendo un selector rápido del catálogo. Dispone de dos acciones principales claras: **"Generar lista"** (o regenerar) y **"Nuevo menú"** (con confirmación).
+* **Qué ve y hace el usuario:** Recorre los 7 días (lunes a domingo) mediante una lista vertical por días o selector superior por día, mostrando las 4 franjas (Desayuno, Almuerzo, Merienda, Cena) apiladas. Cada hueco enseña los platos asignados con su multiplicador (0,5x, 1x, 2x) y los miembros asignados (mostrándose como compartido si incluye a todos los miembros del hogar), una acción directa para retirar cada plato y un botón "+" para añadir otro plato abriendo un selector rápido del catálogo pre-filtrado por la franja del hueco (con opción a un toque para ver todas las recetas). Dispone de dos acciones principales claras: **"Generar lista"** (o regenerar) y **"Nuevo menú"** (con confirmación).
 
 * **Relación con el dominio:** Conecta con *Menú Semanal Activo*, *Hueco de Comida*, *Asignación de Plato*, *Receta* y *Miembro*.
 

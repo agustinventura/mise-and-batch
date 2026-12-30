@@ -2,6 +2,7 @@ import 'package:mise_and_batch/src/household/domain/household_ids.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_failure.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 
 final class Recipe {
@@ -9,14 +10,17 @@ final class Recipe {
     required this.id,
     required this.householdId,
     required this.title,
+    required Set<MealSlotType> mealSlots,
     required List<RecipeIngredient> ingredients,
     required this.instructions,
     required this.createdAt,
-  }) : ingredients = List<RecipeIngredient>.unmodifiable(ingredients);
+  }) : mealSlots = Set<MealSlotType>.unmodifiable(mealSlots),
+       ingredients = List<RecipeIngredient>.unmodifiable(ingredients);
 
   final RecipeId id;
   final HouseholdId householdId;
   final String title;
+  final Set<MealSlotType> mealSlots;
   final List<RecipeIngredient> ingredients;
   final String instructions;
   final DateTime createdAt;
@@ -25,6 +29,7 @@ final class Recipe {
     required RecipeId id,
     required HouseholdId householdId,
     required String title,
+    required Set<MealSlotType> mealSlots,
     required List<RecipeIngredientInput> ingredients,
     required RecipeIngredientId Function(int index) ingredientIdBuilder,
     String instructions = '',
@@ -34,9 +39,15 @@ final class Recipe {
     if (trimmedTitle.isEmpty) {
       return const Failure(EmptyRecipeTitle());
     }
+    if (mealSlots.isEmpty) {
+      return const Failure(EmptyRecipeMealSlots());
+    }
     if (ingredients.isEmpty) {
       return const Failure(EmptyRecipeIngredients());
     }
+
+    final sortedMealSlots =
+        mealSlots.toList()..sort((a, b) => a.sortIndex.compareTo(b.sortIndex));
 
     final validatedIngredients = <RecipeIngredient>[];
     for (var i = 0; i < ingredients.length; i++) {
@@ -62,6 +73,7 @@ final class Recipe {
         id: id,
         householdId: householdId,
         title: trimmedTitle,
+        mealSlots: Set<MealSlotType>.of(sortedMealSlots),
         ingredients: validatedIngredients,
         instructions: instructions.trim(),
         createdAt: createdAt.toUtc(),
@@ -78,7 +90,11 @@ final class Recipe {
         other.title != title ||
         other.instructions != instructions ||
         other.createdAt != createdAt ||
+        other.mealSlots.length != mealSlots.length ||
         other.ingredients.length != ingredients.length) {
+      return false;
+    }
+    if (!other.mealSlots.containsAll(mealSlots)) {
       return false;
     }
     for (var i = 0; i < ingredients.length; i++) {
@@ -92,6 +108,7 @@ final class Recipe {
     id,
     householdId,
     title,
+    Object.hashAll(mealSlots),
     instructions,
     createdAt,
     Object.hashAll(ingredients),
@@ -99,5 +116,5 @@ final class Recipe {
 
   @override
   String toString() =>
-      'Recipe($id, $householdId, "$title", ingredients: ${ingredients.length})';
+      'Recipe($id, $householdId, "$title", mealSlots: ${mealSlots.map((s) => s.dbCode).join(',')}, ingredients: ${ingredients.length})';
 }

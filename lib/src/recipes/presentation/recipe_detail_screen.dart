@@ -10,6 +10,7 @@ import 'package:mise_and_batch/src/recipes/presentation/recipe_failure_formatter
 import 'package:mise_and_batch/src/recipes/presentation/recipe_unit_formatter.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
+import 'package:mise_and_batch/src/shared/presentation/meal_slot_formatter.dart';
 import 'package:mise_and_batch/src/shared/presentation/sync_status_banner.dart';
 
 class RecipeDetailScreen extends ConsumerStatefulWidget {
@@ -190,6 +191,18 @@ class _RecipeDetailContent extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         Text(recipe.title, style: textTheme.headlineSmall),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final slot in recipe.mealSlots)
+              Chip(
+                key: ValueKey('detail_meal_slot_${slot.dbCode}'),
+                label: Text(mealSlotLabel(slot)),
+              ),
+          ],
+        ),
         const SizedBox(height: 20),
         Text('Ingredientes', style: textTheme.titleMedium),
         const SizedBox(height: 8),

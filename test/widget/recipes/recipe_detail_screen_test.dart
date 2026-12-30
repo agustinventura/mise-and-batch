@@ -9,6 +9,7 @@ import 'package:mise_and_batch/src/recipes/presentation/providers.dart';
 import 'package:mise_and_batch/src/recipes/presentation/recipe_detail_screen.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/presentation/providers.dart';
 
@@ -24,6 +25,7 @@ const HouseholdId _householdId = HouseholdId(
 Recipe _buildRecipe({
   required String id,
   required String title,
+  Set<MealSlotType> mealSlots = const {MealSlotType.lunch},
   required List<RecipeIngredientInput> ingredients,
   String instructions = '',
 }) {
@@ -31,6 +33,7 @@ Recipe _buildRecipe({
     id: RecipeId(id),
     householdId: _householdId,
     title: title,
+    mealSlots: mealSlots,
     ingredients: ingredients,
     ingredientIdBuilder: (index) => RecipeIngredientId('$id-ing-$index'),
     instructions: instructions,
@@ -50,6 +53,7 @@ void main() {
       final recipeWithInstructions = _buildRecipe(
         id: 'rec-1',
         title: 'Tortilla española',
+        mealSlots: const {MealSlotType.dinner, MealSlotType.lunch},
         instructions: 'Batir huevos y cuajar.',
         ingredients: const [
           RecipeIngredientInput(
@@ -99,6 +103,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final lunchChip = find.byKey(const ValueKey('detail_meal_slot_almuerzo'));
+      final dinnerChip = find.byKey(const ValueKey('detail_meal_slot_cena'));
+      expect(lunchChip, findsOneWidget);
+      expect(dinnerChip, findsOneWidget);
+      expect(
+        tester.getTopLeft(lunchChip).dx,
+        lessThan(tester.getTopLeft(dinnerChip).dx),
+      );
       expect(find.text('Patata — 500 g'), findsOneWidget);
       expect(find.text('Huevo — 4 unidades'), findsOneWidget);
       expect(find.text('Sal — al gusto'), findsOneWidget);

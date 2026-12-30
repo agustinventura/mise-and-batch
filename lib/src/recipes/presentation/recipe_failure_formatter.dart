@@ -17,6 +17,7 @@ String formatQuantityFailureMessage(QuantityFailure failure) {
 String formatRecipeDomainFailureMessage(RecipeFailure failure) {
   return switch (failure) {
     EmptyRecipeTitle _ => 'Introduce un título para la receta.',
+    EmptyRecipeMealSlots _ => 'Selecciona al menos una franja de comida.',
     EmptyRecipeIngredients _ => 'Añade al menos un ingrediente.',
     EmptyIngredientName _ => 'Introduce el nombre del ingrediente.',
     InvalidIngredientQuantity(cause: final cause) =>

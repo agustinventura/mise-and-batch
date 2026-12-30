@@ -7,6 +7,7 @@ import 'package:mise_and_batch/src/recipes/application/ports/recipe_usage_query_
 import 'package:mise_and_batch/src/recipes/application/update_recipe_use_case.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/presentation/providers.dart';
 
 final recipesHouseholdIdProvider = Provider<HouseholdId>(
@@ -22,6 +23,10 @@ final recipeRepositoryPortProvider = Provider<RecipeRepositoryPort>(
 final recipeUsageQueryPortProvider = Provider<RecipeUsageQueryPort>(
   (ref) =>
       throw UnimplementedError('Override recipeUsageQueryPortProvider in root'),
+);
+
+final selectedRecipeMealSlotFilterProvider = StateProvider<MealSlotType?>(
+  (ref) => null,
 );
 
 final recipesStreamProvider = StreamProvider<List<Recipe>>((ref) {

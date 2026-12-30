@@ -87,6 +87,8 @@ VALIDATION_ERROR="$(jq -r '
     gsub("^\\s+|\\s+$"; "");
   def valid_units:
     ["unidades", "gramos", "kilos", "mililitros", "litros", "cucharadas", "al_gusto"];
+  def valid_meal_slots:
+    ["desayuno", "almuerzo", "merienda", "cena"];
   def positive_decimal:
     (type == "string") and test("^[0-9]+(\\.[0-9]{1,4})?$") and ((tonumber) > 0);
 
@@ -104,6 +106,12 @@ VALIDATION_ERROR="$(jq -r '
             "Receta [\($ri)]: title vacío o inválido."
           elif (($r.instructions // "") | type) != "string" then
             "Receta \"\($r.title)\": instructions debe ser string."
+          elif (($r.meal_slots | type) != "array") or (($r.meal_slots | length) < 1) or (($r.meal_slots | length) > 4) then
+            "Receta \"\($r.title)\": meal_slots debe ser un array de entre 1 y 4 franjas."
+          elif ($r.meal_slots | length) != ($r.meal_slots | unique | length) then
+            "Receta \"\($r.title)\": meal_slots contiene franjas duplicadas."
+          elif ([$r.meal_slots[] | ((type == "string") and ((valid_meal_slots | index(.)) != null))] | all) | not then
+            "Receta \"\($r.title)\": meal_slots contiene valores inválidos (admitidos: desayuno, almuerzo, merienda, cena)."
           elif (($r.ingredients | type) != "array") or (($r.ingredients | length) == 0) then
             "Receta \"\($r.title)\": debe tener al menos un ingrediente."
           else
@@ -202,6 +210,7 @@ while IFS= read -r recipe_json; do
     p_household_id: $hid,
     p_title: .title,
     p_instructions: (.instructions // ""),
+    p_meal_slots: .meal_slots,
     p_ingredients: .ingredients
   }')"
 

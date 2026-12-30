@@ -9,6 +9,7 @@ import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/quantity_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 
@@ -35,6 +36,7 @@ void main() {
         final result = await useCase.execute(
           householdId: householdId,
           title: 'Receta completa',
+          mealSlots: const {MealSlotType.dinner, MealSlotType.lunch},
           ingredients: const [
             RecipeIngredientInput(
               name: 'Huevos',
@@ -73,10 +75,110 @@ void main() {
         expect(result, isA<Success<Recipe, AppFailure<RecipeFailure>>>());
         final recipe =
             (result as Success<Recipe, AppFailure<RecipeFailure>>).value;
+        expect(recipe.mealSlots.toList(), [
+          MealSlotType.lunch,
+          MealSlotType.dinner,
+        ]);
         expect(recipe.instructions, '');
         expect(recipe.createdAt, fixedTime);
         expect(recipe.ingredients.length, 7);
         expect(recipe.ingredients.last.quantity, isNull);
+      },
+    );
+
+    test(
+      'rechaza recetas sin franjas de comida y compara mealSlots en igualdad',
+      () async {
+        final repo = FakeRecipeRepository();
+        addTearDown(repo.dispose);
+        final useCase = CreateRecipeUseCase(
+          recipeRepository: repo,
+          idGenerator: SequentialIdGenerator(),
+          now: () => fixedTime,
+        );
+
+        final emptyResult = await useCase.execute(
+          householdId: householdId,
+          title: 'Sin franjas',
+          mealSlots: const {},
+          ingredients: const [
+            RecipeIngredientInput(
+              name: 'Arroz',
+              unit: CanonicalUnit.grams,
+              rawQuantity: '100',
+            ),
+          ],
+        );
+        expect(
+          ((emptyResult as Failure<Recipe, AppFailure<RecipeFailure>>).error
+                  as BusinessFailure<RecipeFailure>)
+              .failure,
+          isA<EmptyRecipeMealSlots>(),
+        );
+
+        final a =
+            (Recipe.create(
+                      id: const RecipeId('id-1'),
+                      householdId: householdId,
+                      title: 'Tortilla',
+                      mealSlots: const {
+                        MealSlotType.dinner,
+                        MealSlotType.lunch,
+                      },
+                      ingredients: const [
+                        RecipeIngredientInput(
+                          name: 'Huevo',
+                          unit: CanonicalUnit.units,
+                          rawQuantity: '2',
+                        ),
+                      ],
+                      ingredientIdBuilder: (i) => RecipeIngredientId('ing-$i'),
+                      createdAt: fixedTime,
+                    )
+                    as Success<Recipe, RecipeFailure>)
+                .value;
+        final b =
+            (Recipe.create(
+                      id: const RecipeId('id-1'),
+                      householdId: householdId,
+                      title: 'Tortilla',
+                      mealSlots: const {
+                        MealSlotType.lunch,
+                        MealSlotType.dinner,
+                      },
+                      ingredients: const [
+                        RecipeIngredientInput(
+                          name: 'Huevo',
+                          unit: CanonicalUnit.units,
+                          rawQuantity: '2',
+                        ),
+                      ],
+                      ingredientIdBuilder: (i) => RecipeIngredientId('ing-$i'),
+                      createdAt: fixedTime,
+                    )
+                    as Success<Recipe, RecipeFailure>)
+                .value;
+        final c =
+            (Recipe.create(
+                      id: const RecipeId('id-1'),
+                      householdId: householdId,
+                      title: 'Tortilla',
+                      mealSlots: const {MealSlotType.breakfast},
+                      ingredients: const [
+                        RecipeIngredientInput(
+                          name: 'Huevo',
+                          unit: CanonicalUnit.units,
+                          rawQuantity: '2',
+                        ),
+                      ],
+                      ingredientIdBuilder: (i) => RecipeIngredientId('ing-$i'),
+                      createdAt: fixedTime,
+                    )
+                    as Success<Recipe, RecipeFailure>)
+                .value;
+        expect(a, equals(b));
+        expect(a.hashCode, equals(b.hashCode));
+        expect(a, isNot(equals(c)));
       },
     );
 
@@ -92,6 +194,7 @@ void main() {
       final result = await useCase.execute(
         householdId: householdId,
         title: 'Receta con error en fila 1',
+        mealSlots: const {MealSlotType.lunch},
         ingredients: const [
           RecipeIngredientInput(
             name: 'Arroz',
@@ -144,6 +247,7 @@ void main() {
             ((await createUseCase.execute(
                       householdId: householdId,
                       title: 'Lentejas',
+                      mealSlots: const {MealSlotType.lunch},
                       ingredients: const [
                         RecipeIngredientInput(
                           name: 'Lentejas',
@@ -161,6 +265,7 @@ void main() {
           householdId: householdId,
           recipeId: created.id,
           title: 'Lentejas editadas',
+          mealSlots: const {MealSlotType.lunch},
           ingredients: const [
             RecipeIngredientInput(
               name: 'Lentejas',
@@ -193,6 +298,7 @@ void main() {
           householdId: householdId,
           recipeId: created.id,
           title: 'Lentejas caseras',
+          mealSlots: const {MealSlotType.lunch, MealSlotType.dinner},
           instructions: 'Cocer a fuego lento.',
           ingredients: const [
             RecipeIngredientInput(
@@ -233,6 +339,7 @@ void main() {
           householdId: householdId,
           recipeId: missingId,
           title: 'Inexistente',
+          mealSlots: const {MealSlotType.dinner},
           ingredients: const [
             RecipeIngredientInput(
               name: 'Agua',
@@ -253,6 +360,7 @@ void main() {
           householdId: householdId,
           recipeId: missingId,
           title: 'Con corte',
+          mealSlots: const {MealSlotType.dinner},
           ingredients: const [
             RecipeIngredientInput(
               name: 'Agua',

@@ -236,6 +236,14 @@ void main() {
         find.byKey(const ValueKey('recipe_title_field')),
         _e2eRecipePrefix,
       );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_almuerzo')),
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_cena')),
+      );
 
       // Fila 1: Patata — 500 gramos
       await _enterVisibleText(
@@ -289,11 +297,34 @@ void main() {
 
       await _tapVisible(tester, find.text('Guardar receta'));
       await _pumpUntilFound(tester, find.text(_e2eRecipePrefix));
-      expect(find.text('3 ingredientes'), findsOneWidget);
+      expect(find.text('Almuerzo · Cena · 3 ingredientes'), findsOneWidget);
 
-      // 5. CU-03.1: consultar detalle y editar título
+      // Filtrado por franja en catálogo (CU-03.4)
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('recipe_filter_almuerzo')),
+      );
+      expect(find.text(_e2eRecipePrefix), findsOneWidget);
+
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('recipe_filter_desayuno')),
+      );
+      await _pumpUntilFound(tester, find.text('No hay recetas para Desayuno'));
+      await _tapVisible(tester, find.text('Ver todas'));
+      await _pumpUntilFound(tester, find.text(_e2eRecipePrefix));
+
+      // 5. CU-03.1: consultar detalle y editar título y franjas
       await _tapVisible(tester, find.text(_e2eRecipePrefix));
       await _pumpUntilFound(tester, find.text('Patata — 500 g'));
+      expect(
+        find.byKey(const ValueKey('detail_meal_slot_almuerzo')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('detail_meal_slot_cena')),
+        findsOneWidget,
+      );
       expect(find.text('Huevo — 4 unidades'), findsOneWidget);
       expect(find.text('Sal — al gusto'), findsOneWidget);
       expect(find.text('Freír patatas y cuajar'), findsOneWidget);
@@ -309,9 +340,18 @@ void main() {
         find.byKey(const ValueKey('recipe_title_field')),
         editedTitle,
       );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('recipe_meal_slot_cena')),
+      );
       await _tapVisible(tester, find.text('Guardar receta'));
       await _pumpUntilFound(tester, find.text('Editar'));
       await _pumpUntilFound(tester, find.text(editedTitle));
+      expect(
+        find.byKey(const ValueKey('detail_meal_slot_almuerzo')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('detail_meal_slot_cena')), findsNothing);
 
       // 6. CU-03.2: eliminar con cancelación y posterior confirmación
       await _tapVisible(tester, find.text('Eliminar'));

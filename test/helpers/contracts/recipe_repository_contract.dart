@@ -7,12 +7,14 @@ import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 
 Recipe _buildSampleRecipe({
   required HouseholdId householdId,
   required RecipeId id,
   required String title,
+  Set<MealSlotType> mealSlots = const {MealSlotType.lunch},
   String instructions = '',
   int ingredientSeed = 100,
   List<RecipeIngredientInput>? ingredients,
@@ -21,6 +23,7 @@ Recipe _buildSampleRecipe({
     id: id,
     householdId: householdId,
     title: title,
+    mealSlots: mealSlots,
     instructions: instructions,
     ingredients:
         ingredients ??
@@ -99,6 +102,7 @@ void runRecipeRepositoryContractTests({
         householdId: harness.householdId,
         id: idEnsalada,
         title: 'Ensalada completa',
+        mealSlots: const {MealSlotType.dinner, MealSlotType.lunch},
         instructions: 'Mezclar en bol.',
         ingredients: const [
           RecipeIngredientInput(
@@ -126,6 +130,10 @@ void runRecipeRepositoryContractTests({
               .value;
       final fetched = afterUpdate.firstWhere((r) => r.id == idEnsalada);
       expect(fetched.title, 'Ensalada completa');
+      expect(fetched.mealSlots.toList(), [
+        MealSlotType.lunch,
+        MealSlotType.dinner,
+      ]);
       expect(fetched.instructions, 'Mezclar en bol.');
       expect(fetched.ingredients.map((i) => i.name).toList(), [
         'Lechuga',

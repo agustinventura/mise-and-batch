@@ -11,6 +11,7 @@ import 'package:mise_and_batch/src/recipes/domain/recipe_failure.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 
 import '../helpers/fakes/fake_active_profile_store.dart';
@@ -80,6 +81,7 @@ void registerHouseholdSteps(StepRegistry registry) {
       final result = await createRecipe.execute(
         householdId: _defaultHouseholdId,
         title: match.group(1)!,
+        mealSlots: const {MealSlotType.lunch},
         ingredients: const [
           RecipeIngredientInput(
             name: 'Patata',

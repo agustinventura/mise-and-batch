@@ -205,6 +205,10 @@ void main() {
         'Tortilla rápida',
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('recipe_meal_slot_almuerzo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('recipe_meal_slot_cena')));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('ingredient_row_1_name')),
         'Patata',
@@ -247,7 +251,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Tortilla rápida'), findsOneWidget);
-      expect(find.text('2 ingredientes'), findsOneWidget);
+      expect(find.text('Almuerzo · Cena · 2 ingredientes'), findsOneWidget);
 
       await tester.tap(find.text('Tortilla rápida'));
       await tester.pumpAndSettle();

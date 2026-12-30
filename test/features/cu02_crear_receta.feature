@@ -5,13 +5,14 @@ Característica: Alta de recetas en el catálogo compartido del hogar
   Antecedentes:
     Dado un catálogo de recetas vacío para el hogar
 
-  Escenario: 2.1 Alta válida con ingredientes numéricos, al gusto e instrucciones
-    Cuando el usuario crea la receta "Tortilla de patatas" con instrucciones "Freír las patatas, batir los huevos, mezclar y cuajar en sartén" y los ingredientes:
+  Escenario: 2.1 Alta válida con franjas, ingredientes numéricos, al gusto e instrucciones
+    Cuando el usuario crea la receta "Tortilla de patatas" para las franjas "almuerzo,cena" con instrucciones "Freír las patatas, batir los huevos, mezclar y cuajar en sartén" y los ingredientes:
       | nombre | unidad   | cantidad |
       | Patata | gramos   | 500      |
       | Huevo  | unidades | 4        |
       | Sal    | al_gusto |          |
     Entonces la receta "Tortilla de patatas" queda guardada en el catálogo compartido
+    Y la receta guardada "Tortilla de patatas" tiene las franjas "almuerzo,cena"
     Y la receta guardada "Tortilla de patatas" tiene 3 ingredientes
 
   Escenario: 2.2 Rechazo por datos obligatorios incompletos
@@ -19,6 +20,10 @@ Característica: Alta de recetas en el catálogo compartido del hogar
       | nombre | unidad | cantidad |
       | Patata | gramos | 500      |
     Entonces el guardado es rechazado por título vacío
+    Cuando el usuario intenta crear la receta "Sin franjas" sin franjas con los ingredientes:
+      | nombre | unidad | cantidad |
+      | Patata | gramos | 500      |
+    Entonces el guardado es rechazado por lista de franjas vacía
     Cuando el usuario intenta crear la receta "Sin ingredientes" sin ingredientes
     Entonces el guardado es rechazado por lista de ingredientes vacía
     Cuando el usuario intenta crear la receta "Con fila vacía" con los ingredientes:

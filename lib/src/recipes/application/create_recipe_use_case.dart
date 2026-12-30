@@ -6,6 +6,7 @@ import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
 import 'package:mise_and_batch/src/shared/application/ports/id_generator_port.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 
 final class CreateRecipeUseCase {
@@ -26,6 +27,7 @@ final class CreateRecipeUseCase {
   Future<Result<Recipe, AppFailure<RecipeFailure>>> execute({
     required HouseholdId householdId,
     required String title,
+    required Set<MealSlotType> mealSlots,
     required List<RecipeIngredientInput> ingredients,
     String instructions = '',
   }) async {
@@ -33,6 +35,7 @@ final class CreateRecipeUseCase {
       id: RecipeId(_idGenerator.generateUuid()),
       householdId: householdId,
       title: title,
+      mealSlots: mealSlots,
       ingredients: ingredients,
       ingredientIdBuilder:
           (_) => RecipeIngredientId(_idGenerator.generateUuid()),

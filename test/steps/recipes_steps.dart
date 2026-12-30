@@ -8,6 +8,7 @@ import 'package:mise_and_batch/src/recipes/domain/recipe_failure.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/quantity_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 
@@ -19,6 +20,20 @@ import '../helpers/gherkin_runner.dart';
 const HouseholdId _defaultHouseholdId = HouseholdId(
   '11111111-1111-4111-8111-111111111111',
 );
+
+Set<MealSlotType> _parseMealSlots(String raw) {
+  final result = <MealSlotType>{};
+  for (final token in raw.split(',')) {
+    final trimmed = token.trim();
+    if (trimmed.isEmpty) continue;
+    final slot = MealSlotType.fromDbCode(trimmed);
+    if (slot == null) {
+      throw FormatException('Franja de comida desconocida en paso: $trimmed');
+    }
+    result.add(slot);
+  }
+  return result;
+}
 
 List<RecipeIngredientInput> _parseIngredientsTable(GherkinDataTable? table) {
   if (table == null) return const [];
@@ -102,6 +117,7 @@ void registerRecipesSteps(StepRegistry registry) {
       final result = await createRecipe.execute(
         householdId: _defaultHouseholdId,
         title: match.group(1)!,
+        mealSlots: const {MealSlotType.lunch},
         instructions: 'Instrucción inicial.',
         ingredients: const [
           RecipeIngredientInput(
@@ -114,14 +130,35 @@ void registerRecipesSteps(StepRegistry registry) {
       expect(result, isA<Success<Recipe, AppFailure<RecipeFailure>>>());
       ctx.write('lastResult', result);
     })
+    ..dado(
+      r'^(?:que )?existe la receta libre "([^"]+)" para las franjas "([^"]+)"$',
+      (ctx, match, _) async {
+        final createRecipe = ctx.read<CreateRecipeUseCase>('createRecipe');
+        final result = await createRecipe.execute(
+          householdId: _defaultHouseholdId,
+          title: match.group(1)!,
+          mealSlots: _parseMealSlots(match.group(2)!),
+          instructions: 'Instrucción inicial.',
+          ingredients: const [
+            RecipeIngredientInput(
+              name: 'Tomate',
+              unit: CanonicalUnit.units,
+              rawQuantity: '2',
+            ),
+          ],
+        );
+        expect(result, isA<Success<Recipe, AppFailure<RecipeFailure>>>());
+      },
+    )
     ..cuando(
-      r'^el usuario crea la receta "([^"]+)" con instrucciones "([^"]*)" y los ingredientes:$',
+      r'^el usuario crea la receta "([^"]+)" para las franjas "([^"]+)" con instrucciones "([^"]*)" y los ingredientes:$',
       (ctx, match, table) async {
         final createRecipe = ctx.read<CreateRecipeUseCase>('createRecipe');
         final result = await createRecipe.execute(
           householdId: _defaultHouseholdId,
           title: match.group(1)!,
-          instructions: match.group(2)!,
+          mealSlots: _parseMealSlots(match.group(2)!),
+          instructions: match.group(3)!,
           ingredients: _parseIngredientsTable(table),
         );
         ctx.write('lastResult', result);
@@ -134,6 +171,20 @@ void registerRecipesSteps(StepRegistry registry) {
         final result = await createRecipe.execute(
           householdId: _defaultHouseholdId,
           title: match.group(1)!,
+          mealSlots: const {MealSlotType.lunch},
+          ingredients: _parseIngredientsTable(table),
+        );
+        ctx.write('lastResult', result);
+      },
+    )
+    ..cuando(
+      r'^el usuario intenta crear la receta "([^"]*)" sin franjas con los ingredientes:$',
+      (ctx, match, table) async {
+        final createRecipe = ctx.read<CreateRecipeUseCase>('createRecipe');
+        final result = await createRecipe.execute(
+          householdId: _defaultHouseholdId,
+          title: match.group(1)!,
+          mealSlots: const {},
           ingredients: _parseIngredientsTable(table),
         );
         ctx.write('lastResult', result);
@@ -146,6 +197,7 @@ void registerRecipesSteps(StepRegistry registry) {
         final result = await createRecipe.execute(
           householdId: _defaultHouseholdId,
           title: match.group(1)!,
+          mealSlots: const {MealSlotType.lunch},
           ingredients: _parseIngredientsTable(table),
         );
         ctx.write('lastResult', result);
@@ -158,13 +210,14 @@ void registerRecipesSteps(StepRegistry registry) {
         final result = await createRecipe.execute(
           householdId: _defaultHouseholdId,
           title: match.group(1)!,
+          mealSlots: const {MealSlotType.lunch},
           ingredients: const [],
         );
         ctx.write('lastResult', result);
       },
     )
     ..cuando(
-      r'^el usuario actualiza la receta "([^"]+)" con título "([^"]+)", instrucciones "([^"]*)" y los ingredientes:$',
+      r'^el usuario actualiza la receta "([^"]+)" con título "([^"]+)", franjas "([^"]+)", instrucciones "([^"]*)" y los ingredientes:$',
       (ctx, match, table) async {
         final existing = await _findRecipeByTitle(ctx, match.group(1)!);
         final updateRecipe = ctx.read<UpdateRecipeUseCase>('updateRecipe');
@@ -172,12 +225,29 @@ void registerRecipesSteps(StepRegistry registry) {
           householdId: _defaultHouseholdId,
           recipeId: existing.id,
           title: match.group(2)!,
-          instructions: match.group(3)!,
+          mealSlots: _parseMealSlots(match.group(3)!),
+          instructions: match.group(4)!,
           ingredients: _parseIngredientsTable(table),
         );
         ctx.write('lastResult', result);
       },
     )
+    ..cuando(r'^el usuario filtra el catálogo por la franja "([^"]+)"$', (
+      ctx,
+      match,
+      _,
+    ) async {
+      final slot = MealSlotType.fromDbCode(match.group(1)!);
+      expect(slot, isNotNull);
+      final repo = ctx.read<FakeRecipeRepository>('recipeRepo');
+      final result = await repo.getRecipes(_defaultHouseholdId);
+      expect(result, isA<Success<List<Recipe>, InfrastructureFailure>>());
+      final recipes =
+          (result as Success<List<Recipe>, InfrastructureFailure>).value;
+      final filtered =
+          recipes.where((r) => r.mealSlots.contains(slot)).toList();
+      ctx.write('filteredRecipes', filtered);
+    })
     ..cuando(r'^el usuario elimina la receta "([^"]+)"$', (
       ctx,
       match,
@@ -218,8 +288,36 @@ void registerRecipesSteps(StepRegistry registry) {
       final recipe = await _findRecipeByTitle(ctx, match.group(1)!);
       expect(recipe.instructions, match.group(2)!);
     })
+    ..entonces(r'^la receta guardada "([^"]+)" tiene las franjas "([^"]+)"$', (
+      ctx,
+      match,
+      _,
+    ) async {
+      final recipe = await _findRecipeByTitle(ctx, match.group(1)!);
+      expect(recipe.mealSlots, _parseMealSlots(match.group(2)!));
+    })
+    ..entonces(r'^el catálogo filtrado muestra las recetas "([^"]+)"$', (
+      ctx,
+      match,
+      _,
+    ) {
+      final filtered = ctx.read<List<Recipe>>('filteredRecipes');
+      final expected = match.group(1)!.split(',').map((s) => s.trim()).toList();
+      expect(filtered.map((r) => r.title).toList(), expected);
+    })
+    ..entonces(r'^el catálogo filtrado está vacío$', (ctx, _, _) {
+      final filtered = ctx.read<List<Recipe>>('filteredRecipes');
+      expect(filtered, isEmpty);
+    })
     ..entonces(r'^el guardado es rechazado por título vacío$', (ctx, _, _) {
       expect(_extractRecipeFailure(ctx), isA<EmptyRecipeTitle>());
+    })
+    ..entonces(r'^el guardado es rechazado por lista de franjas vacía$', (
+      ctx,
+      _,
+      _,
+    ) {
+      expect(_extractRecipeFailure(ctx), isA<EmptyRecipeMealSlots>());
     })
     ..entonces(r'^el guardado es rechazado por lista de ingredientes vacía$', (
       ctx,

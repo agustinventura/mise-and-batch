@@ -11,7 +11,9 @@ import 'package:mise_and_batch/src/recipes/presentation/recipe_form_notifier.dar
 import 'package:mise_and_batch/src/recipes/presentation/recipe_unit_formatter.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
+import 'package:mise_and_batch/src/shared/presentation/meal_slot_formatter.dart';
 import 'package:mise_and_batch/src/shared/presentation/sync_status_banner.dart';
 
 class RecipeFormScreen extends ConsumerStatefulWidget {
@@ -271,6 +273,33 @@ class _RecipeFormContentState extends ConsumerState<_RecipeFormContent> {
           ),
           onChanged: notifier.updateTitle,
         ),
+        const SizedBox(height: 20),
+        Text('Franjas de comida', style: textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final slot in MealSlotType.values)
+              FilterChip(
+                key: ValueKey('recipe_meal_slot_${slot.dbCode}'),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text(mealSlotLabel(slot)),
+                selected: draft.mealSlots.contains(slot),
+                onSelected:
+                    draft.isSubmitting
+                        ? null
+                        : (_) => notifier.toggleMealSlot(slot),
+              ),
+          ],
+        ),
+        if (draft.mealSlotsError != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            draft.mealSlotsError!,
+            style: textTheme.bodySmall?.copyWith(color: colorScheme.error),
+          ),
+        ],
         const SizedBox(height: 24),
         Text('Ingredientes', style: textTheme.titleMedium),
         if (draft.ingredientsListError != null) ...[
