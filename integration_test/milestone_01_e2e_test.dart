@@ -52,10 +52,14 @@ Future<void> _pumpUntilGone(
   expect(finder, findsNothing);
 }
 
-Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+Future<void> _dismissKeyboard(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+}
+
+Future<void> _ensureFoundInList(WidgetTester tester, Finder finder) async {
+  await _dismissKeyboard(tester);
   if (finder.evaluate().isEmpty) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       finder,
       200,
@@ -71,6 +75,10 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   }
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
+}
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await _ensureFoundInList(tester, finder);
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -80,26 +88,9 @@ Future<void> _enterVisibleText(
   Finder finder,
   String text,
 ) async {
-  if (finder.evaluate().isEmpty) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      finder,
-      200,
-      scrollable:
-          find
-              .descendant(
-                of: find.byType(ListView),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-    );
-    await tester.pumpAndSettle();
-  }
-  await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
+  await _ensureFoundInList(tester, finder);
   await tester.enterText(finder, text);
-  await tester.pumpAndSettle();
+  await _dismissKeyboard(tester);
 }
 
 Future<void> _tapOverlay(WidgetTester tester, Finder finder) async {
