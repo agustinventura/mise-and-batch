@@ -7,15 +7,21 @@ import 'package:mise_and_batch/app/di_overrides.dart';
 import 'package:mise_and_batch/src/household/domain/household.dart';
 import 'package:mise_and_batch/src/household/domain/household_ids.dart';
 import 'package:mise_and_batch/src/household/domain/member.dart';
+import 'package:mise_and_batch/src/recipes/domain/recipe.dart';
+import 'package:mise_and_batch/src/recipes/domain/recipe_failure.dart';
+import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
+import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
 import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
+import 'package:mise_and_batch/src/shared/domain/result.dart';
 
 import '../../helpers/fakes/fake_active_profile_store.dart';
 import '../../helpers/fakes/fake_diagnostic_logger.dart';
 import '../../helpers/fakes/fake_household_repository.dart';
 import '../../helpers/fakes/fake_recipe_repository.dart';
-import '../../helpers/fakes/fake_recipe_usage_query.dart';
 import '../../helpers/fakes/fake_sync_status_port.dart';
+import '../../helpers/fakes/fake_weekly_menu_repository.dart';
 import '../../helpers/fakes/sequential_id_generator.dart';
 
 const HouseholdId _householdId = HouseholdId(
@@ -35,19 +41,19 @@ Household _buildHousehold() => Household(
 
 void main() {
   testWidgets(
-    'CU-01.1: redirige a ProfileSelectScreen, entra a Recetas y refleja SyncStatusBanner',
+    'CU-01.1: redirige a ProfileSelectScreen, entra a Menú y refleja SyncStatusBanner',
     (tester) async {
       final householdRepo = FakeHouseholdRepository(
         initialHouseholds: [_buildHousehold()],
       );
       final profileStore = FakeActiveProfileStore();
       final recipeRepo = FakeRecipeRepository();
-      final recipeUsage = FakeRecipeUsageQuery();
+      final weeklyMenuRepo = FakeWeeklyMenuRepository();
       final syncPort = FakeSyncStatusPort();
       addTearDown(() async {
         await householdRepo.dispose();
         await recipeRepo.dispose();
-        await recipeUsage.dispose();
+        await weeklyMenuRepo.dispose();
         await syncPort.dispose();
       });
 
@@ -61,7 +67,8 @@ void main() {
             householdRepository: householdRepo,
             activeProfileStore: profileStore,
             recipeRepository: recipeRepo,
-            recipeUsageQuery: recipeUsage,
+            recipeUsageQuery: weeklyMenuRepo,
+            weeklyMenuRepository: weeklyMenuRepo,
           ),
           child: const MiseAndBatchApp(),
         ),
@@ -75,7 +82,7 @@ void main() {
       await tester.tap(find.text('Agustín'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Aún no hay recetas'), findsOneWidget);
+      expect(find.text('Menú semanal'), findsOneWidget);
       expect(find.text('Agustín'), findsOneWidget);
       expect(find.text('Reconectando con el hogar...'), findsNothing);
       expect(
@@ -110,12 +117,12 @@ void main() {
       );
       final profileStore = FakeActiveProfileStore(initialMemberId: _agustinId);
       final recipeRepo = FakeRecipeRepository();
-      final recipeUsage = FakeRecipeUsageQuery();
+      final weeklyMenuRepo = FakeWeeklyMenuRepository();
       final syncPort = FakeSyncStatusPort();
       addTearDown(() async {
         await householdRepo.dispose();
         await recipeRepo.dispose();
-        await recipeUsage.dispose();
+        await weeklyMenuRepo.dispose();
         await syncPort.dispose();
       });
 
@@ -129,19 +136,16 @@ void main() {
             householdRepository: householdRepo,
             activeProfileStore: profileStore,
             recipeRepository: recipeRepo,
-            recipeUsageQuery: recipeUsage,
+            recipeUsageQuery: weeklyMenuRepo,
+            weeklyMenuRepository: weeklyMenuRepo,
           ),
           child: const MiseAndBatchApp(),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Aún no hay recetas'), findsOneWidget);
+      expect(find.text('Menú semanal'), findsOneWidget);
       expect(find.text('Agustín'), findsOneWidget);
-
-      await tester.tap(find.text('Menú'));
-      await tester.pumpAndSettle();
-      expect(find.text('Tablero semanal (Hito 0.2)'), findsOneWidget);
 
       await tester.tap(find.text('Lista'));
       await tester.pumpAndSettle();
@@ -151,6 +155,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Aún no hay recetas'), findsOneWidget);
 
+      await tester.tap(find.text('Menú'));
+      await tester.pumpAndSettle();
+      expect(find.text('Menú semanal'), findsOneWidget);
+
       await tester.tap(find.text('Agustín'));
       await tester.pumpAndSettle();
       expect(find.text('Cambiar perfil activo'), findsOneWidget);
@@ -159,7 +167,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Cambiar perfil activo'), findsNothing);
       expect(find.text('María'), findsOneWidget);
-      expect(find.text('Aún no hay recetas'), findsOneWidget);
+      expect(find.text('Menú semanal'), findsOneWidget);
     },
   );
 
@@ -171,12 +179,12 @@ void main() {
       );
       final profileStore = FakeActiveProfileStore(initialMemberId: _agustinId);
       final recipeRepo = FakeRecipeRepository();
-      final recipeUsage = FakeRecipeUsageQuery();
+      final weeklyMenuRepo = FakeWeeklyMenuRepository();
       final syncPort = FakeSyncStatusPort();
       addTearDown(() async {
         await householdRepo.dispose();
         await recipeRepo.dispose();
-        await recipeUsage.dispose();
+        await weeklyMenuRepo.dispose();
         await syncPort.dispose();
       });
 
@@ -190,11 +198,15 @@ void main() {
             householdRepository: householdRepo,
             activeProfileStore: profileStore,
             recipeRepository: recipeRepo,
-            recipeUsageQuery: recipeUsage,
+            recipeUsageQuery: weeklyMenuRepo,
+            weeklyMenuRepository: weeklyMenuRepo,
           ),
           child: const MiseAndBatchApp(),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Recetas'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Nueva receta'));
@@ -292,6 +304,133 @@ void main() {
 
       expect(find.text('Aún no hay recetas'), findsOneWidget);
       expect(find.text('Tortilla editada'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'CU-03.3 + CU-05.2: asignar en Menú bloquea Editar/Eliminar en Recetas y retirar desbloquea',
+    (tester) async {
+      final seededRecipe =
+          (Recipe.create(
+                    id: const RecipeId('rec-lentejas'),
+                    householdId: _householdId,
+                    title: 'Lentejas caseras',
+                    mealSlots: const {MealSlotType.lunch},
+                    ingredients: const [
+                      RecipeIngredientInput(
+                        name: 'Lentejas',
+                        unit: CanonicalUnit.grams,
+                        rawQuantity: '400',
+                      ),
+                    ],
+                    ingredientIdBuilder:
+                        (i) => RecipeIngredientId('rec-lentejas-ing-$i'),
+                    createdAt: DateTime.utc(2026, 12, 30),
+                  )
+                  as Success<Recipe, RecipeFailure>)
+              .value;
+
+      final householdRepo = FakeHouseholdRepository(
+        initialHouseholds: [_buildHousehold()],
+      );
+      final profileStore = FakeActiveProfileStore(initialMemberId: _agustinId);
+      final recipeRepo = FakeRecipeRepository(initialRecipes: [seededRecipe]);
+      final weeklyMenuRepo = FakeWeeklyMenuRepository();
+      final syncPort = FakeSyncStatusPort();
+      addTearDown(() async {
+        await householdRepo.dispose();
+        await recipeRepo.dispose();
+        await weeklyMenuRepo.dispose();
+        await syncPort.dispose();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: buildProductionOverrides(
+            householdId: _householdId,
+            syncStatusPort: syncPort,
+            logger: FakeDiagnosticLogger(),
+            idGenerator: SequentialIdGenerator(),
+            householdRepository: householdRepo,
+            activeProfileStore: profileStore,
+            recipeRepository: recipeRepo,
+            recipeUsageQuery: weeklyMenuRepo,
+            weeklyMenuRepository: weeklyMenuRepo,
+          ),
+          child: const MiseAndBatchApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Asignar Lentejas caseras en Lunes — Almuerzo.
+      final addButton = find.byKey(const ValueKey('add_dish_1_almuerzo'));
+      await tester.ensureVisible(addButton);
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Lentejas caseras'));
+      await tester.pumpAndSettle();
+      final confirmAdd = find.text('Añadir al hueco');
+      await tester.ensureVisible(confirmAdd);
+      await tester.tap(confirmAdd);
+      await tester.pumpAndSettle();
+      expect(find.text('Lentejas caseras'), findsOneWidget);
+
+      // Ir a Recetas -> detalle: debe estar bloqueada.
+      await tester.tap(find.text('Recetas'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lentejas caseras'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('recipe_in_use_banner')),
+        findsOneWidget,
+      );
+      final editButtonLocked = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text('Editar'),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      );
+      final deleteButtonLocked = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text('Eliminar'),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      );
+      expect(editButtonLocked.onPressed, isNull);
+      expect(deleteButtonLocked.onPressed, isNull);
+
+      // Volver atrás, ir a Menú y retirar el plato.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Menú'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Retirar Lentejas caseras'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lentejas caseras'), findsNothing);
+
+      // Regresar a Recetas -> detalle: debe volver a estar habilitada.
+      await tester.tap(find.text('Recetas'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lentejas caseras'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('recipe_in_use_banner')), findsNothing);
+      final editButtonUnlocked = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text('Editar'),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      );
+      final deleteButtonUnlocked = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text('Eliminar'),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      );
+      expect(editButtonUnlocked.onPressed, isNotNull);
+      expect(deleteButtonUnlocked.onPressed, isNotNull);
     },
   );
 

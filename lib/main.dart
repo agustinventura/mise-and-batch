@@ -11,7 +11,6 @@ import 'package:mise_and_batch/app/error_boundary.dart';
 import 'package:mise_and_batch/src/household/domain/household_ids.dart';
 import 'package:mise_and_batch/src/household/infrastructure/shared_preferences_active_profile_store.dart';
 import 'package:mise_and_batch/src/household/infrastructure/supabase_household_repository.dart';
-import 'package:mise_and_batch/src/recipes/infrastructure/always_unused_recipe_usage_query.dart';
 import 'package:mise_and_batch/src/recipes/infrastructure/supabase_recipe_repository.dart';
 import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
@@ -20,6 +19,7 @@ import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_lo
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/uuid_id_generator.dart';
 import 'package:mise_and_batch/src/shared/presentation/failure_message_formatter.dart';
+import 'package:mise_and_batch/src/weekly_menu/infrastructure/supabase_weekly_menu_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -68,6 +68,7 @@ class _BootstrapHostState extends State<_BootstrapHost> {
   SupabaseHouseholdRepository? _householdRepository;
   SharedPreferencesActiveProfileStore? _activeProfileStore;
   SupabaseRecipeRepository? _recipeRepository;
+  SupabaseWeeklyMenuRepository? _weeklyMenuRepository;
 
   bool _isLoading = true;
   bool _isReady = false;
@@ -135,6 +136,11 @@ class _BootstrapHostState extends State<_BootstrapHost> {
               syncStatusController: _syncStatusController,
               logger: widget.logger,
             );
+            _weeklyMenuRepository ??= SupabaseWeeklyMenuRepository(
+              client: client,
+              syncStatusController: _syncStatusController,
+              logger: widget.logger,
+            );
             setState(() {
               _isLoading = false;
               _isReady = true;
@@ -157,7 +163,8 @@ class _BootstrapHostState extends State<_BootstrapHost> {
         _householdId != null &&
         _householdRepository != null &&
         _activeProfileStore != null &&
-        _recipeRepository != null) {
+        _recipeRepository != null &&
+        _weeklyMenuRepository != null) {
       return ProviderScope(
         overrides: buildProductionOverrides(
           householdId: _householdId!,
@@ -167,7 +174,8 @@ class _BootstrapHostState extends State<_BootstrapHost> {
           householdRepository: _householdRepository!,
           activeProfileStore: _activeProfileStore!,
           recipeRepository: _recipeRepository!,
-          recipeUsageQuery: const AlwaysUnusedRecipeUsageQuery(),
+          recipeUsageQuery: _weeklyMenuRepository!,
+          weeklyMenuRepository: _weeklyMenuRepository!,
         ),
         child: MiseAndBatchApp(
           onRouterCreated:

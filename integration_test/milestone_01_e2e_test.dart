@@ -9,12 +9,12 @@ import 'package:mise_and_batch/app/di_overrides.dart';
 import 'package:mise_and_batch/src/household/domain/household_ids.dart';
 import 'package:mise_and_batch/src/household/infrastructure/shared_preferences_active_profile_store.dart';
 import 'package:mise_and_batch/src/household/infrastructure/supabase_household_repository.dart';
-import 'package:mise_and_batch/src/recipes/infrastructure/always_unused_recipe_usage_query.dart';
 import 'package:mise_and_batch/src/recipes/infrastructure/supabase_recipe_repository.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/uuid_id_generator.dart';
+import 'package:mise_and_batch/src/weekly_menu/infrastructure/supabase_weekly_menu_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -105,6 +105,10 @@ Future<void> _cleanupE2eRecipes(
 ) async {
   try {
     await client
+        .from('dish_assignments')
+        .delete()
+        .eq('household_id', householdId.value);
+    await client
         .from('recipes')
         .delete()
         .eq('household_id', householdId.value)
@@ -121,6 +125,11 @@ Widget _buildApp({
   required SupabaseSyncStatusController syncController,
   required DeveloperDiagnosticLogger logger,
 }) {
+  final weeklyMenuRepository = SupabaseWeeklyMenuRepository(
+    client: client,
+    syncStatusController: syncController,
+    logger: logger,
+  );
   return ProviderScope(
     overrides: buildProductionOverrides(
       householdId: householdId,
@@ -141,7 +150,8 @@ Widget _buildApp({
         syncStatusController: syncController,
         logger: logger,
       ),
-      recipeUsageQuery: const AlwaysUnusedRecipeUsageQuery(),
+      recipeUsageQuery: weeklyMenuRepository,
+      weeklyMenuRepository: weeklyMenuRepository,
     ),
     child: const MiseAndBatchApp(),
   );
@@ -193,7 +203,7 @@ void main() {
         find.text('¿Quién está usando este teléfono?'),
       );
       await _tapVisible(tester, find.text('Agustín'));
-      await _pumpUntilFound(tester, find.text('Nueva receta'));
+      await _pumpUntilFound(tester, find.text('Menú semanal'));
       expect(find.text('Agustín'), findsOneWidget);
 
       // 2. CU-01.1: persistencia tras reinicio simulado
@@ -213,7 +223,7 @@ void main() {
           logger: logger,
         ),
       );
-      await _pumpUntilFound(tester, find.text('Nueva receta'));
+      await _pumpUntilFound(tester, find.text('Menú semanal'));
       expect(find.text('¿Quién está usando este teléfono?'), findsNothing);
       expect(find.text('Agustín'), findsOneWidget);
 
@@ -225,6 +235,8 @@ void main() {
       expect(find.text('Cambiar perfil activo'), findsNothing);
 
       // 4. CU-02.1 + CU-02.4: alta de receta con numérico y al_gusto
+      await tester.tap(find.text('Recetas'));
+      await _pumpUntilFound(tester, find.text('Nueva receta'));
       await _tapVisible(tester, find.text('Nueva receta'));
       await _pumpUntilFound(
         tester,

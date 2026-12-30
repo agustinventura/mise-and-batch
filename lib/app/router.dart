@@ -14,8 +14,9 @@ import 'package:mise_and_batch/src/recipes/presentation/recipe_form_screen.dart'
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/presentation/failure_message_formatter.dart';
 import 'package:mise_and_batch/src/shared/presentation/sync_status_banner.dart';
+import 'package:mise_and_batch/src/weekly_menu/presentation/weekly_menu_board_screen.dart';
 
-const String kHomeRoute = '/recipes';
+const String kHomeRoute = '/menu';
 
 final class _RouterRefreshNotifier extends ChangeNotifier {
   void notify() => notifyListeners();
@@ -78,12 +79,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/menu',
                 builder:
-                    (context, state) => _MilestonePlaceholderScreen(
-                      title: 'Menú semanal',
-                      icon: Icons.calendar_view_week_outlined,
-                      heading: 'Tablero semanal (Hito 0.2)',
-                      description:
-                          'La planificación semanal 7×4 estará disponible en el siguiente hito.',
+                    (context, state) => WeeklyMenuBoardScreen(
+                      appBarActions: const [ActiveProfileChip()],
                       onGoToRecipes: () => context.go('/recipes'),
                     ),
               ),

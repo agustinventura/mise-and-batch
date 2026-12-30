@@ -10,6 +10,8 @@ import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.da
 import 'package:mise_and_batch/src/shared/application/ports/id_generator_port.dart';
 import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 import 'package:mise_and_batch/src/shared/presentation/providers.dart';
+import 'package:mise_and_batch/src/weekly_menu/application/ports/weekly_menu_repository_port.dart';
+import 'package:mise_and_batch/src/weekly_menu/presentation/providers.dart';
 
 List<Override> buildProductionOverrides({
   required HouseholdId householdId,
@@ -20,6 +22,7 @@ List<Override> buildProductionOverrides({
   required ActiveProfileStorePort activeProfileStore,
   required RecipeRepositoryPort recipeRepository,
   required RecipeUsageQueryPort recipeUsageQuery,
+  required WeeklyMenuRepositoryPort weeklyMenuRepository,
 }) {
   return [
     syncStatusPortProvider.overrideWithValue(syncStatusPort),
@@ -31,5 +34,11 @@ List<Override> buildProductionOverrides({
     recipesHouseholdIdProvider.overrideWithValue(householdId),
     recipeRepositoryPortProvider.overrideWithValue(recipeRepository),
     recipeUsageQueryPortProvider.overrideWithValue(recipeUsageQuery),
+    weeklyMenuHouseholdIdProvider.overrideWithValue(householdId),
+    weeklyMenuRepositoryPortProvider.overrideWithValue(weeklyMenuRepository),
+    weeklyMenuHouseholdRepositoryPortProvider.overrideWithValue(
+      householdRepository,
+    ),
+    weeklyMenuRecipeRepositoryPortProvider.overrideWithValue(recipeRepository),
   ];
 }
