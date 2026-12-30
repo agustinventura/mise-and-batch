@@ -11,7 +11,6 @@ import 'package:mise_and_batch/src/household/infrastructure/shared_preferences_a
 import 'package:mise_and_batch/src/household/infrastructure/supabase_household_repository.dart';
 import 'package:mise_and_batch/src/recipes/infrastructure/always_unused_recipe_usage_query.dart';
 import 'package:mise_and_batch/src/recipes/infrastructure/supabase_recipe_repository.dart';
-import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
@@ -37,8 +36,26 @@ Future<void> _pumpUntilFound(
   expect(finder, findsWidgets);
 }
 
+Future<void> _pumpUntilGone(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 12),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isEmpty) {
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
+  expect(finder, findsNothing);
+}
+
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       finder,
       200,
@@ -64,6 +81,8 @@ Future<void> _enterVisibleText(
   String text,
 ) async {
   if (finder.evaluate().isEmpty) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       finder,
       200,
@@ -80,6 +99,12 @@ Future<void> _enterVisibleText(
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.enterText(finder, text);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapOverlay(WidgetTester tester, Finder finder) async {
+  await _pumpUntilFound(tester, finder);
+  await tester.tap(finder);
   await tester.pumpAndSettle();
 }
 
@@ -234,9 +259,9 @@ void main() {
       );
       await _tapVisible(
         tester,
-        find.byType(DropdownButtonFormField<CanonicalUnit>).first,
+        find.byKey(const ValueKey('ingredient_row_1_unit_units')),
       );
-      await _tapVisible(tester, find.text('Gramos').last);
+      await _tapOverlay(tester, find.text('Gramos').last);
 
       // Fila 2: Huevo — 4 unidades
       await _tapVisible(tester, find.text('+ Añadir ingrediente'));
@@ -260,9 +285,9 @@ void main() {
       );
       await _tapVisible(
         tester,
-        find.byType(DropdownButtonFormField<CanonicalUnit>).at(2),
+        find.byKey(const ValueKey('ingredient_row_3_unit_units')),
       );
-      await _tapVisible(tester, find.text('Al gusto').last);
+      await _tapOverlay(tester, find.text('Al gusto').last);
       expect(find.text('Sin cantidad'), findsOneWidget);
 
       await _enterVisibleText(
@@ -294,22 +319,18 @@ void main() {
         editedTitle,
       );
       await _tapVisible(tester, find.text('Guardar receta'));
+      await _pumpUntilFound(tester, find.text('Editar'));
       await _pumpUntilFound(tester, find.text(editedTitle));
 
       // 6. CU-03.2: eliminar con cancelación y posterior confirmación
       await _tapVisible(tester, find.text('Eliminar'));
-      await _pumpUntilFound(tester, find.text('Cancelar'));
-      await _tapVisible(tester, find.text('Cancelar'));
+      await _tapOverlay(tester, find.text('Cancelar'));
       expect(find.text(editedTitle), findsWidgets);
 
       await _tapVisible(tester, find.text('Eliminar'));
-      await _pumpUntilFound(
-        tester,
-        find.widgetWithText(FilledButton, 'Eliminar'),
-      );
-      await _tapVisible(tester, find.widgetWithText(FilledButton, 'Eliminar'));
+      await _tapOverlay(tester, find.widgetWithText(FilledButton, 'Eliminar'));
       await _pumpUntilFound(tester, find.text('Nueva receta'));
-      expect(find.text(editedTitle), findsNothing);
+      await _pumpUntilGone(tester, find.text(editedTitle));
     },
   );
 }
