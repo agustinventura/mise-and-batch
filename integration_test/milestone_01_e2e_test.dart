@@ -1,0 +1,315 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mise_and_batch/app/app.dart';
+import 'package:mise_and_batch/app/app_config.dart';
+import 'package:mise_and_batch/app/bootstrap.dart';
+import 'package:mise_and_batch/app/di_overrides.dart';
+import 'package:mise_and_batch/src/household/domain/household_ids.dart';
+import 'package:mise_and_batch/src/household/infrastructure/shared_preferences_active_profile_store.dart';
+import 'package:mise_and_batch/src/household/infrastructure/supabase_household_repository.dart';
+import 'package:mise_and_batch/src/recipes/infrastructure/always_unused_recipe_usage_query.dart';
+import 'package:mise_and_batch/src/recipes/infrastructure/supabase_recipe_repository.dart';
+import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
+import 'package:mise_and_batch/src/shared/domain/result.dart';
+import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_logger.dart';
+import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
+import 'package:mise_and_batch/src/shared/infrastructure/uuid_id_generator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+const String _e2eRecipePrefix = 'Tortilla E2E Hito 0.1';
+
+Future<void> _pumpUntilFound(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 12),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isNotEmpty) {
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
+  expect(finder, findsWidgets);
+}
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable:
+          find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+    );
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _enterVisibleText(
+  WidgetTester tester,
+  Finder finder,
+  String text,
+) async {
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable:
+          find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+    );
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.enterText(finder, text);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _cleanupE2eRecipes(
+  SupabaseClient client,
+  HouseholdId householdId,
+) async {
+  try {
+    await client
+        .from('recipes')
+        .delete()
+        .eq('household_id', householdId.value)
+        .ilike('title', '$_e2eRecipePrefix%');
+  } on Object {
+    // Limpieza best-effort en teardown.
+  }
+}
+
+Widget _buildApp({
+  required SupabaseClient client,
+  required HouseholdId householdId,
+  required SharedPreferences preferences,
+  required SupabaseSyncStatusController syncController,
+  required DeveloperDiagnosticLogger logger,
+}) {
+  return ProviderScope(
+    overrides: buildProductionOverrides(
+      householdId: householdId,
+      syncStatusPort: syncController,
+      logger: logger,
+      idGenerator: const UuidIdGenerator(),
+      householdRepository: SupabaseHouseholdRepository(
+        client: client,
+        syncStatusController: syncController,
+        logger: logger,
+      ),
+      activeProfileStore: SharedPreferencesActiveProfileStore(
+        preferences: preferences,
+        logger: logger,
+      ),
+      recipeRepository: SupabaseRecipeRepository(
+        client: client,
+        syncStatusController: syncController,
+        logger: logger,
+      ),
+      recipeUsageQuery: const AlwaysUnusedRecipeUsageQuery(),
+    ),
+    child: const MiseAndBatchApp(),
+  );
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Hito 0.1 E2E: CU-01.1, persistencia, CU-01.2 y CRUD completo de recetas',
+    (tester) async {
+      final configResult = AppConfig.fromEnvironment();
+      expect(configResult, isA<Success<AppConfig, String>>());
+      final config = (configResult as Success<AppConfig, String>).value;
+
+      const logger = DeveloperDiagnosticLogger();
+      final bootstrap = SupabaseSessionBootstrap(
+        config: config,
+        logger: logger,
+      );
+      final sessionResult = await bootstrap.ensureAuthenticatedSession();
+      expect(sessionResult, isA<Success<Unit, Object>>());
+
+      final client = Supabase.instance.client;
+      final householdId = HouseholdId(config.bootstrapHouseholdId);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove(
+        SharedPreferencesActiveProfileStore.activeMemberIdKey,
+      );
+      await _cleanupE2eRecipes(client, householdId);
+
+      addTearDown(() => _cleanupE2eRecipes(client, householdId));
+
+      final firstSyncController = SupabaseSyncStatusController();
+      addTearDown(firstSyncController.dispose);
+
+      // 1. CU-01.1: selección inicial de perfil
+      await tester.pumpWidget(
+        _buildApp(
+          client: client,
+          householdId: householdId,
+          preferences: preferences,
+          syncController: firstSyncController,
+          logger: logger,
+        ),
+      );
+      await _pumpUntilFound(
+        tester,
+        find.text('¿Quién está usando este teléfono?'),
+      );
+      await _tapVisible(tester, find.text('Agustín'));
+      await _pumpUntilFound(tester, find.text('Nueva receta'));
+      expect(find.text('Agustín'), findsOneWidget);
+
+      // 2. CU-01.1: persistencia tras reinicio simulado
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+
+      final secondSyncController = SupabaseSyncStatusController();
+      addTearDown(secondSyncController.dispose);
+      final freshPreferences = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        _buildApp(
+          client: client,
+          householdId: householdId,
+          preferences: freshPreferences,
+          syncController: secondSyncController,
+          logger: logger,
+        ),
+      );
+      await _pumpUntilFound(tester, find.text('Nueva receta'));
+      expect(find.text('¿Quién está usando este teléfono?'), findsNothing);
+      expect(find.text('Agustín'), findsOneWidget);
+
+      // 3. CU-01.2: cambio rápido de perfil
+      await _tapVisible(tester, find.text('Agustín'));
+      await _pumpUntilFound(tester, find.text('Cambiar perfil activo'));
+      await _tapVisible(tester, find.text('María'));
+      await _pumpUntilFound(tester, find.text('María'));
+      expect(find.text('Cambiar perfil activo'), findsNothing);
+
+      // 4. CU-02.1 + CU-02.4: alta de receta con numérico y al_gusto
+      await _tapVisible(tester, find.text('Nueva receta'));
+      await _pumpUntilFound(
+        tester,
+        find.byKey(const ValueKey('recipe_title_field')),
+      );
+
+      await _enterVisibleText(
+        tester,
+        find.byKey(const ValueKey('recipe_title_field')),
+        _e2eRecipePrefix,
+      );
+
+      // Fila 1: Patata — 500 gramos
+      await _enterVisibleText(
+        tester,
+        find.byKey(const ValueKey('ingredient_row_1_name')),
+        'Patata',
+      );
+      await _enterVisibleText(
+        tester,
+        find.byKey(const ValueKey('ingredient_row_1_quantity')),
+        '500',
+      );
+      await _tapVisible(
+        tester,
+        find.byType(DropdownButtonFormField<CanonicalUnit>).first,
+      );
+      await _tapVisible(tester, find.text('Gramos').last);
+
+      // Fila 2: Huevo — 4 unidades
+      await _tapVisible(tester, find.text('+ Añadir ingrediente'));
+      await _enterVisibleText(
+        tester,
+        find.byKey(const ValueKey('ingredient_row_2_name')),
+        'Huevo',
+      );
+      await _enterVisibleText(
+        tester,
+        find.byKey(const ValueKey('ingredient_row_2_quantity')),
+        '4',
+      );
+
+      // Fila 3: Sal — al gusto
+      await _tapVisible(tester, find.text('+ Añadir ingrediente'));
+      await _enterVisibleText(
+        tester,
+        find.byKey(const ValueKey('ingredient_row_3_name')),
+        'Sal',
+      );
+      await _tapVisible(
+        tester,
+        find.byType(DropdownButtonFormField<CanonicalUnit>).at(2),
+      );
+      await _tapVisible(tester, find.text('Al gusto').last);
+      expect(find.text('Sin cantidad'), findsOneWidget);
+
+      await _enterVisibleText(
+        tester,
+        find.byKey(const ValueKey('recipe_instructions_field')),
+        'Freír patatas y cuajar',
+      );
+
+      await _tapVisible(tester, find.text('Guardar receta'));
+      await _pumpUntilFound(tester, find.text(_e2eRecipePrefix));
+      expect(find.text('3 ingredientes'), findsOneWidget);
+
+      // 5. CU-03.1: consultar detalle y editar título
+      await _tapVisible(tester, find.text(_e2eRecipePrefix));
+      await _pumpUntilFound(tester, find.text('Patata — 500 g'));
+      expect(find.text('Huevo — 4 unidades'), findsOneWidget);
+      expect(find.text('Sal — al gusto'), findsOneWidget);
+      expect(find.text('Freír patatas y cuajar'), findsOneWidget);
+
+      const editedTitle = '$_e2eRecipePrefix Editada';
+      await _tapVisible(tester, find.text('Editar'));
+      await _pumpUntilFound(
+        tester,
+        find.byKey(const ValueKey('recipe_title_field')),
+      );
+      await _enterVisibleText(
+        tester,
+        find.byKey(const ValueKey('recipe_title_field')),
+        editedTitle,
+      );
+      await _tapVisible(tester, find.text('Guardar receta'));
+      await _pumpUntilFound(tester, find.text(editedTitle));
+
+      // 6. CU-03.2: eliminar con cancelación y posterior confirmación
+      await _tapVisible(tester, find.text('Eliminar'));
+      await _pumpUntilFound(tester, find.text('Cancelar'));
+      await _tapVisible(tester, find.text('Cancelar'));
+      expect(find.text(editedTitle), findsWidgets);
+
+      await _tapVisible(tester, find.text('Eliminar'));
+      await _pumpUntilFound(
+        tester,
+        find.widgetWithText(FilledButton, 'Eliminar'),
+      );
+      await _tapVisible(tester, find.widgetWithText(FilledButton, 'Eliminar'));
+      await _pumpUntilFound(tester, find.text('Nueva receta'));
+      expect(find.text(editedTitle), findsNothing);
+    },
+  );
+}

@@ -5,11 +5,32 @@ import 'package:mise_and_batch/app/app.dart';
 import 'package:mise_and_batch/app/app_config.dart';
 import 'package:mise_and_batch/app/bootstrap.dart';
 import 'package:mise_and_batch/app/di_overrides.dart';
+import 'package:mise_and_batch/src/household/domain/household_ids.dart';
+import 'package:mise_and_batch/src/household/infrastructure/shared_preferences_active_profile_store.dart';
+import 'package:mise_and_batch/src/household/infrastructure/supabase_household_repository.dart';
+import 'package:mise_and_batch/src/recipes/infrastructure/always_unused_recipe_usage_query.dart';
+import 'package:mise_and_batch/src/recipes/infrastructure/supabase_recipe_repository.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/uuid_id_generator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<void> _pumpUntilFound(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isNotEmpty) {
+      return;
+    }
+  }
+  expect(finder, findsWidgets);
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -27,19 +48,25 @@ void main() {
     expect(sessionResult, isA<Success<Unit, Object>>());
 
     final client = Supabase.instance.client;
+    final householdId = HouseholdId(config.bootstrapHouseholdId);
     final household =
         await client
             .from('households')
             .select('id, name')
-            .eq('id', config.bootstrapHouseholdId)
+            .eq('id', householdId.value)
             .single();
     expect(household['name'], 'Casa Local');
 
     final members = await client
         .from('members')
         .select('id, display_name')
-        .eq('household_id', config.bootstrapHouseholdId);
+        .eq('household_id', householdId.value);
     expect((members as List).length, greaterThanOrEqualTo(2));
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(
+      SharedPreferencesActiveProfileStore.activeMemberIdKey,
+    );
 
     final syncController = SupabaseSyncStatusController();
     addTearDown(syncController.dispose);
@@ -47,15 +74,35 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: buildProductionOverrides(
+          householdId: householdId,
           syncStatusPort: syncController,
           logger: logger,
           idGenerator: const UuidIdGenerator(),
+          householdRepository: SupabaseHouseholdRepository(
+            client: client,
+            syncStatusController: syncController,
+            logger: logger,
+          ),
+          activeProfileStore: SharedPreferencesActiveProfileStore(
+            preferences: preferences,
+            logger: logger,
+          ),
+          recipeRepository: SupabaseRecipeRepository(
+            client: client,
+            syncStatusController: syncController,
+            logger: logger,
+          ),
+          recipeUsageQuery: const AlwaysUnusedRecipeUsageQuery(),
         ),
         child: const MiseAndBatchApp(),
       ),
     );
-    await tester.pumpAndSettle();
 
-    expect(find.text('Mise and Batch — Slice 0 listo'), findsOneWidget);
+    await _pumpUntilFound(
+      tester,
+      find.text('¿Quién está usando este teléfono?'),
+    );
+    expect(find.text('Agustín'), findsOneWidget);
+    expect(find.text('María'), findsOneWidget);
   });
 }

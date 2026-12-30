@@ -1,17 +1,35 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mise_and_batch/src/household/application/ports/active_profile_store_port.dart';
+import 'package:mise_and_batch/src/household/application/ports/household_repository_port.dart';
+import 'package:mise_and_batch/src/household/domain/household_ids.dart';
+import 'package:mise_and_batch/src/household/presentation/providers.dart';
+import 'package:mise_and_batch/src/recipes/application/ports/recipe_repository_port.dart';
+import 'package:mise_and_batch/src/recipes/application/ports/recipe_usage_query_port.dart';
+import 'package:mise_and_batch/src/recipes/presentation/providers.dart';
 import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/application/ports/id_generator_port.dart';
 import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 import 'package:mise_and_batch/src/shared/presentation/providers.dart';
 
 List<Override> buildProductionOverrides({
+  required HouseholdId householdId,
   required SyncStatusPort syncStatusPort,
   required DiagnosticLogger logger,
   required IdGeneratorPort idGenerator,
+  required HouseholdRepositoryPort householdRepository,
+  required ActiveProfileStorePort activeProfileStore,
+  required RecipeRepositoryPort recipeRepository,
+  required RecipeUsageQueryPort recipeUsageQuery,
 }) {
   return [
     syncStatusPortProvider.overrideWithValue(syncStatusPort),
     diagnosticLoggerProvider.overrideWithValue(logger),
     idGeneratorPortProvider.overrideWithValue(idGenerator),
+    activeHouseholdIdProvider.overrideWithValue(householdId),
+    householdRepositoryPortProvider.overrideWithValue(householdRepository),
+    activeProfileStorePortProvider.overrideWithValue(activeProfileStore),
+    recipesHouseholdIdProvider.overrideWithValue(householdId),
+    recipeRepositoryPortProvider.overrideWithValue(recipeRepository),
+    recipeUsageQueryPortProvider.overrideWithValue(recipeUsageQuery),
   ];
 }

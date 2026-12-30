@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' hide DiagnosticLevel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide DiagnosticLevel;
 import 'package:mise_and_batch/app/app.dart';
 import 'package:mise_and_batch/app/app_config.dart';
 import 'package:mise_and_batch/app/bootstrap.dart';
 import 'package:mise_and_batch/app/di_overrides.dart';
 import 'package:mise_and_batch/app/error_boundary.dart';
-import 'package:mise_and_batch/app/router.dart';
+import 'package:mise_and_batch/src/household/domain/household_ids.dart';
+import 'package:mise_and_batch/src/household/infrastructure/shared_preferences_active_profile_store.dart';
+import 'package:mise_and_batch/src/household/infrastructure/supabase_household_repository.dart';
+import 'package:mise_and_batch/src/recipes/infrastructure/always_unused_recipe_usage_query.dart';
+import 'package:mise_and_batch/src/recipes/infrastructure/supabase_recipe_repository.dart';
 import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
@@ -17,18 +20,27 @@ import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_lo
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/uuid_id_generator.dart';
 import 'package:mise_and_batch/src/shared/presentation/failure_message_formatter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   const logger = DeveloperDiagnosticLogger();
-  final router = buildAppRouter();
-  installGlobalErrorBoundary(logger, onRecover: () => router.go('/'));
+  VoidCallback? recoverNavigation;
+  installGlobalErrorBoundary(
+    logger,
+    onRecover: () => recoverNavigation?.call(),
+  );
 
   final configResult = AppConfig.fromEnvironment();
   runApp(
-    _BootstrapHost(configResult: configResult, logger: logger, router: router),
+    _BootstrapHost(
+      configResult: configResult,
+      logger: logger,
+      onRecoverReady: (callback) => recoverNavigation = callback,
+    ),
   );
 }
 
@@ -36,12 +48,12 @@ class _BootstrapHost extends StatefulWidget {
   const _BootstrapHost({
     required this.configResult,
     required this.logger,
-    required this.router,
+    required this.onRecoverReady,
   });
 
   final Result<AppConfig, String> configResult;
   final DiagnosticLogger logger;
-  final GoRouter router;
+  final ValueChanged<VoidCallback> onRecoverReady;
 
   @override
   State<_BootstrapHost> createState() => _BootstrapHostState();
@@ -51,6 +63,11 @@ class _BootstrapHostState extends State<_BootstrapHost> {
   final SupabaseSyncStatusController _syncStatusController =
       SupabaseSyncStatusController();
   final UuidIdGenerator _idGenerator = const UuidIdGenerator();
+
+  HouseholdId? _householdId;
+  SupabaseHouseholdRepository? _householdRepository;
+  SharedPreferencesActiveProfileStore? _activeProfileStore;
+  SupabaseRecipeRepository? _recipeRepository;
 
   bool _isLoading = true;
   bool _isReady = false;
@@ -65,7 +82,6 @@ class _BootstrapHostState extends State<_BootstrapHost> {
   @override
   void dispose() {
     unawaited(_syncStatusController.dispose());
-    widget.router.dispose();
     super.dispose();
   }
 
@@ -101,6 +117,24 @@ class _BootstrapHostState extends State<_BootstrapHost> {
         if (!mounted) return;
         switch (sessionResult) {
           case Success<Unit, InfrastructureFailure> _:
+            final preferences = await SharedPreferences.getInstance();
+            if (!mounted) return;
+            final client = Supabase.instance.client;
+            _householdId ??= HouseholdId(value.bootstrapHouseholdId);
+            _householdRepository ??= SupabaseHouseholdRepository(
+              client: client,
+              syncStatusController: _syncStatusController,
+              logger: widget.logger,
+            );
+            _activeProfileStore ??= SharedPreferencesActiveProfileStore(
+              preferences: preferences,
+              logger: widget.logger,
+            );
+            _recipeRepository ??= SupabaseRecipeRepository(
+              client: client,
+              syncStatusController: _syncStatusController,
+              logger: widget.logger,
+            );
             setState(() {
               _isLoading = false;
               _isReady = true;
@@ -119,14 +153,26 @@ class _BootstrapHostState extends State<_BootstrapHost> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isReady) {
+    if (_isReady &&
+        _householdId != null &&
+        _householdRepository != null &&
+        _activeProfileStore != null &&
+        _recipeRepository != null) {
       return ProviderScope(
         overrides: buildProductionOverrides(
+          householdId: _householdId!,
           syncStatusPort: _syncStatusController,
           logger: widget.logger,
           idGenerator: _idGenerator,
+          householdRepository: _householdRepository!,
+          activeProfileStore: _activeProfileStore!,
+          recipeRepository: _recipeRepository!,
+          recipeUsageQuery: const AlwaysUnusedRecipeUsageQuery(),
         ),
-        child: MiseAndBatchApp(router: widget.router),
+        child: MiseAndBatchApp(
+          onRouterCreated:
+              (router) => widget.onRecoverReady(() => router.go('/')),
+        ),
       );
     }
 

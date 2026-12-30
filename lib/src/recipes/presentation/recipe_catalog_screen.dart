@@ -10,17 +10,19 @@ class RecipeCatalogScreen extends ConsumerWidget {
     super.key,
     required this.onCreateRecipe,
     required this.onOpenRecipe,
+    this.appBarActions,
   });
 
   final VoidCallback onCreateRecipe;
   final ValueChanged<RecipeId> onOpenRecipe;
+  final List<Widget>? appBarActions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recipesAsync = ref.watch(recipesStreamProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Recetas')),
+      appBar: AppBar(title: const Text('Recetas'), actions: appBarActions),
       body: Column(
         children: [
           const SyncStatusBanner(),
