@@ -31,7 +31,7 @@ jobs:
 
       - name: Run integration tests (Level 3)
         run: |
-          flutter test --tags integration \
+          flutter test --tags integration --concurrency=1 \
             --dart-define-from-file=config/supabase-credentials.local.json \
             --dart-define-from-file=config/bootstrap.local.json
 

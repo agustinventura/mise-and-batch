@@ -321,4 +321,251 @@ void main() {
       expect(deletedCalled, isTrue);
     },
   );
+
+  testWidgets(
+    'CU-03.3: receta en uso muestra banner y deshabilita Editar y Eliminar',
+    (tester) async {
+      final recipe = _buildRecipe(
+        id: 'rec-in-use',
+        title: 'Lentejas estofadas',
+        ingredients: const [
+          RecipeIngredientInput(
+            name: 'Lenteja',
+            unit: CanonicalUnit.grams,
+            rawQuantity: '300',
+          ),
+        ],
+      );
+
+      final repository = FakeRecipeRepository(initialRecipes: [recipe]);
+      final usageQuery =
+          FakeRecipeUsageQuery()..markInUse(_householdId, recipe.id);
+      final syncStatus = FakeSyncStatusPort();
+      addTearDown(() async {
+        await repository.dispose();
+        await usageQuery.dispose();
+        await syncStatus.dispose();
+      });
+
+      RecipeId? editedId;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            recipesHouseholdIdProvider.overrideWithValue(_householdId),
+            recipeRepositoryPortProvider.overrideWithValue(repository),
+            recipeUsageQueryPortProvider.overrideWithValue(usageQuery),
+            syncStatusPortProvider.overrideWithValue(syncStatus),
+            idGeneratorPortProvider.overrideWithValue(SequentialIdGenerator()),
+          ],
+          child: MaterialApp(
+            home: RecipeDetailScreen(
+              recipeId: recipe.id,
+              onEditRecipe: (id) => editedId = id,
+              onDeleted: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('recipe_in_use_banner')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Esta receta está asignada al menú semanal activo. Retírala primero del menú para poder editarla o eliminarla.',
+        ),
+        findsOneWidget,
+      );
+
+      final editButtonFinder = find.ancestor(
+        of: find.text('Editar'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ButtonStyleButton,
+        ),
+      );
+      final deleteButtonFinder = find.ancestor(
+        of: find.text('Eliminar'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ButtonStyleButton,
+        ),
+      );
+
+      expect(
+        tester.widget<ButtonStyleButton>(editButtonFinder).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<ButtonStyleButton>(deleteButtonFinder).onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.text('Editar'));
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(editedId, isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'CU-05.2: retirar la receta del menú activo oculta el banner y reactiva Editar y Eliminar',
+    (tester) async {
+      final recipe = _buildRecipe(
+        id: 'rec-release',
+        title: 'Pollo al horno',
+        ingredients: const [
+          RecipeIngredientInput(
+            name: 'Pollo',
+            unit: CanonicalUnit.grams,
+            rawQuantity: '800',
+          ),
+        ],
+      );
+
+      final repository = FakeRecipeRepository(initialRecipes: [recipe]);
+      final usageQuery =
+          FakeRecipeUsageQuery()..markInUse(_householdId, recipe.id);
+      final syncStatus = FakeSyncStatusPort();
+      addTearDown(() async {
+        await repository.dispose();
+        await usageQuery.dispose();
+        await syncStatus.dispose();
+      });
+
+      RecipeId? editedId;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            recipesHouseholdIdProvider.overrideWithValue(_householdId),
+            recipeRepositoryPortProvider.overrideWithValue(repository),
+            recipeUsageQueryPortProvider.overrideWithValue(usageQuery),
+            syncStatusPortProvider.overrideWithValue(syncStatus),
+            idGeneratorPortProvider.overrideWithValue(SequentialIdGenerator()),
+          ],
+          child: MaterialApp(
+            home: RecipeDetailScreen(
+              recipeId: recipe.id,
+              onEditRecipe: (id) => editedId = id,
+              onDeleted: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('recipe_in_use_banner')),
+        findsOneWidget,
+      );
+
+      usageQuery.markUnused(_householdId, recipe.id);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('recipe_in_use_banner')), findsNothing);
+
+      final editButtonFinder = find.ancestor(
+        of: find.text('Editar'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ButtonStyleButton,
+        ),
+      );
+      final deleteButtonFinder = find.ancestor(
+        of: find.text('Eliminar'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ButtonStyleButton,
+        ),
+      );
+
+      expect(
+        tester.widget<ButtonStyleButton>(editButtonFinder).onPressed,
+        isNotNull,
+      );
+      expect(
+        tester.widget<ButtonStyleButton>(deleteButtonFinder).onPressed,
+        isNotNull,
+      );
+
+      await tester.tap(find.text('Editar'));
+      await tester.pump();
+      expect(editedId, equals(recipe.id));
+
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'carrera concurrente al eliminar muestra SnackBar sin Reintentar y no llama onDeleted',
+    (tester) async {
+      final recipe = _buildRecipe(
+        id: 'rec-race',
+        title: 'Arroz caldoso',
+        ingredients: const [
+          RecipeIngredientInput(
+            name: 'Arroz',
+            unit: CanonicalUnit.grams,
+            rawQuantity: '250',
+          ),
+        ],
+      );
+
+      final repository = FakeRecipeRepository(initialRecipes: [recipe])
+        ..simulateConcurrentInUse(_householdId, recipe.id);
+      final usageQuery = FakeRecipeUsageQuery();
+      final syncStatus = FakeSyncStatusPort();
+      addTearDown(() async {
+        await repository.dispose();
+        await usageQuery.dispose();
+        await syncStatus.dispose();
+      });
+
+      var deletedCalled = false;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            recipesHouseholdIdProvider.overrideWithValue(_householdId),
+            recipeRepositoryPortProvider.overrideWithValue(repository),
+            recipeUsageQueryPortProvider.overrideWithValue(usageQuery),
+            syncStatusPortProvider.overrideWithValue(syncStatus),
+            idGeneratorPortProvider.overrideWithValue(SequentialIdGenerator()),
+          ],
+          child: MaterialApp(
+            home: RecipeDetailScreen(
+              recipeId: recipe.id,
+              onEditRecipe: (_) {},
+              onDeleted: () => deletedCalled = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Eliminar'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(deletedCalled, isFalse);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        find.text(
+          'Esta receta está en el menú activo. Retírala primero del menú para editarla o borrarla.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Reintentar'), findsNothing);
+    },
+  );
 }

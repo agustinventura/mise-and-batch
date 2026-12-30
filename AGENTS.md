@@ -46,7 +46,7 @@ flutter test --exclude-tags integration
 Integración PostgreSQL local, RLS y Realtime (Nivel 3):
 
 ```bash
-flutter test --tags integration
+flutter test --tags integration --concurrency=1
 ```
 
 Suite E2E automatizada en Android (Nivel 4):

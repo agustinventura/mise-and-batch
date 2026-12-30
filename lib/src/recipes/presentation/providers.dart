@@ -50,6 +50,18 @@ final recipeByIdProvider = Provider.family<AsyncValue<Recipe?>, RecipeId>((
   });
 });
 
+final isRecipeInActiveMenuProvider = StreamProvider.family<bool, RecipeId>((
+  ref,
+  recipeId,
+) {
+  final householdId = ref.watch(recipesHouseholdIdProvider);
+  final usageQuery = ref.watch(recipeUsageQueryPortProvider);
+  return usageQuery.watchIsRecipeInActiveMenu(
+    householdId: householdId,
+    recipeId: recipeId,
+  );
+});
+
 final createRecipeUseCaseProvider = Provider<CreateRecipeUseCase>((ref) {
   return CreateRecipeUseCase(
     recipeRepository: ref.watch(recipeRepositoryPortProvider),

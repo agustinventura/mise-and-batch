@@ -102,6 +102,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final recipeAsync = ref.watch(recipeByIdProvider(widget.recipeId));
+    final isRecipeInUseAsync = ref.watch(
+      isRecipeInActiveMenuProvider(widget.recipeId),
+    );
     final recipeTitle = recipeAsync.valueOrNull?.title ?? 'Detalle de receta';
 
     return Scaffold(
@@ -151,6 +154,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                 return _RecipeDetailContent(
                   recipe: recipe,
                   isDeleting: _isDeleting,
+                  isRecipeInUse: isRecipeInUseAsync.valueOrNull ?? false,
                   onEdit: () => widget.onEditRecipe(recipe.id),
                   onDelete: () => unawaited(_confirmAndDelete(recipe)),
                 );
@@ -167,12 +171,14 @@ class _RecipeDetailContent extends StatelessWidget {
   const _RecipeDetailContent({
     required this.recipe,
     required this.isDeleting,
+    required this.isRecipeInUse,
     required this.onEdit,
     required this.onDelete,
   });
 
   final Recipe recipe;
   final bool isDeleting;
+  final bool isRecipeInUse;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -203,6 +209,36 @@ class _RecipeDetailContent extends StatelessWidget {
               ),
           ],
         ),
+        if (isRecipeInUse) ...[
+          const SizedBox(height: 16),
+          Container(
+            key: const ValueKey('recipe_in_use_banner'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: colorScheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  size: 20,
+                  color: colorScheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Esta receta está asignada al menú semanal activo. Retírala primero del menú para poder editarla o eliminarla.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 20),
         Text('Ingredientes', style: textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -246,7 +282,7 @@ class _RecipeDetailContent extends StatelessWidget {
           children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed: isDeleting ? null : onEdit,
+                onPressed: (isDeleting || isRecipeInUse) ? null : onEdit,
                 icon: const Icon(Icons.edit_outlined),
                 label: const Text('Editar'),
               ),
@@ -254,7 +290,7 @@ class _RecipeDetailContent extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: isDeleting ? null : onDelete,
+                onPressed: (isDeleting || isRecipeInUse) ? null : onDelete,
                 icon:
                     isDeleting
                         ? const SizedBox(

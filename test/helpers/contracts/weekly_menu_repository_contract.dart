@@ -110,11 +110,11 @@ void runWeeklyMenuRepositoryContractTests({
         );
 
         expect(
-          await harness.repository.addDishAssignment(a2),
+          await harness.repository.addDishAssignment(a1),
           isA<Success<DishAssignment, AppFailure<WeeklyMenuFailure>>>(),
         );
         expect(
-          await harness.repository.addDishAssignment(a1),
+          await harness.repository.addDishAssignment(a2),
           isA<Success<DishAssignment, AppFailure<WeeklyMenuFailure>>>(),
         );
         expect(
