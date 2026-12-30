@@ -27,6 +27,7 @@ import 'package:mise_and_batch/src/weekly_menu/domain/multiplier.dart';
 import 'package:mise_and_batch/src/weekly_menu/domain/weekly_menu_failure.dart';
 import 'package:mise_and_batch/src/weekly_menu/domain/weekly_menu_ids.dart';
 import 'package:mise_and_batch/src/weekly_menu/infrastructure/supabase_weekly_menu_repository.dart';
+import 'package:mise_and_batch/src/weekly_menu/presentation/dish_assignment_bottom_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -276,10 +277,16 @@ void main() {
       await tester.tap(addTueBreakfast);
       await _pumpUntilFound(tester, find.text('Añadir plato'));
 
-      expect(find.text(_toastTitle), findsOneWidget);
-      expect(find.text(_chickenTitle), findsNothing);
+      final pickerToast = find.byKey(
+        ValueKey('picker_recipe_${_toastRecipeId.value}'),
+      );
+      final pickerChicken = find.byKey(
+        ValueKey('picker_recipe_${_chickenRecipeId.value}'),
+      );
+      expect(pickerToast, findsOneWidget);
+      expect(pickerChicken, findsNothing);
 
-      await tester.tap(find.text(_toastTitle));
+      await tester.tap(pickerToast);
       await tester.pumpAndSettle();
 
       final mariaChip = find.byKey(ValueKey('picker_member_${_mariaId.value}'));
@@ -326,11 +333,17 @@ void main() {
       await tester.tap(addWedDinner);
       await _pumpUntilFound(tester, find.text('Añadir plato'));
 
-      expect(find.text(_chickenTitle), findsOneWidget);
-      await tester.tap(find.text(_chickenTitle));
+      final pickerChickenDinner = find.byKey(
+        ValueKey('picker_recipe_${_chickenRecipeId.value}'),
+      );
+      expect(pickerChickenDinner, findsOneWidget);
+      await tester.tap(pickerChickenDinner);
       await tester.pumpAndSettle();
 
-      final twoXSegment = find.text('2x');
+      final twoXSegment = find.descendant(
+        of: find.byType(DishAssignmentBottomSheet),
+        matching: find.text('2x'),
+      );
       await tester.ensureVisible(twoXSegment);
       await tester.tap(twoXSegment);
       await tester.pumpAndSettle();
