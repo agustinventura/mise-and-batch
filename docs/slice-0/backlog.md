@@ -38,7 +38,8 @@ Los archivos y estados de cada ADR se centralizan en [docs/adrs/README.md](../ad
 | [x] | **T1.2** | **Persistencia, sync base y *seed* idempotente** | Paralelizable *(Carril A)* | T1.1 | Tablas/colecciones de hogar, miembros y recetas; repositorios + tests de integración; *seed* con hogar 1:N y 2 perfiles fijos. |
 | [x] | **T1.3** | **UI Vista 1: Selector de Perfil del Hogar** | Paralelizable *(Carril B)* | T1.1 | Selección inicial de perfil, recordatorio persistente en dispositivo y cambio rápido sin pérdida de datos (CU-01). |
 | [x] | **T1.4** | **UI Vista 2: Catálogo y Formulario de Recetas** | Paralelizable *(Carril C)* | T1.1 | Listado, vista detalle, alta/edición/borrado, filas dinámicas de ingredientes con ocultación/bloqueo de cantidad en "al gusto" y errores claros (CU-02, CU-03 sin bloqueo). |
-| [ ] | **T1.5** | **Integración, despliegue y validación E2E del Hito 0.1** | Secuencial | T1.2, T1.3, T1.4 | Despliegue en ambos móviles reales; prueba manual de CRUD de recetas y cambio de perfil compartiendo datos. |
+| [x] | **I1.1** | **Incidencia arquitectónica: mover puertos (*ports*) de `domain/` a `application/ports/`** | Secuencial | T1.2, T1.3, T1.4 | Movidos los 7 puertos existentes (`household`, `recipes` y transversales de `shared`, incluido `DiagnosticLogger`) a `application/ports/`, actualizados `ADR-001`/`002`/`004`/`005`/`007`/`009`/`010`, `tech-spec.md`, `AGENTS.md` y reglas `G3`/`G4` en `architecture_test.dart`. Verificación rápida (85/85) y Nivel 3 (18/18) en verde. |
+| [ ] | **T1.5** | **Integración, despliegue y validación E2E del Hito 0.1** | Secuencial | T1.2, T1.3, T1.4, I1.1 | Despliegue en ambos móviles reales; prueba manual de CRUD de recetas y cambio de perfil compartiendo datos. |
 
 ## Fase 2: Hito 0.2 — Tablero Semanal y Apilado PH-10 (CU-04, CU-05, CU-03.3)
 

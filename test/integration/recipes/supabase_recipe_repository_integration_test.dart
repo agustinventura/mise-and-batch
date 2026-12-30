@@ -11,11 +11,11 @@ import 'package:mise_and_batch/src/recipes/domain/recipe_failure.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
 import 'package:mise_and_batch/src/recipes/infrastructure/supabase_recipe_repository.dart';
+import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
 import 'package:mise_and_batch/src/shared/domain/quantity.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
-import 'package:mise_and_batch/src/shared/domain/sync_status_port.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 

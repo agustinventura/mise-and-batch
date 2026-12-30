@@ -6,9 +6,9 @@ import 'package:mise_and_batch/app/app_config.dart';
 import 'package:mise_and_batch/src/household/domain/household.dart';
 import 'package:mise_and_batch/src/household/domain/household_ids.dart';
 import 'package:mise_and_batch/src/household/infrastructure/supabase_household_repository.dart';
+import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
-import 'package:mise_and_batch/src/shared/domain/sync_status_port.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 

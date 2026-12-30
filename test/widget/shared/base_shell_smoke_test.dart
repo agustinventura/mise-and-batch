@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart' hide DiagnosticLevel;
 import 'package:mise_and_batch/app/app.dart';
 import 'package:mise_and_batch/app/bootstrap.dart';
 import 'package:mise_and_batch/app/di_overrides.dart';
-import 'package:mise_and_batch/src/shared/domain/diagnostic_logger.dart';
-import 'package:mise_and_batch/src/shared/domain/id_generator_port.dart';
-import 'package:mise_and_batch/src/shared/domain/sync_status_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
+import 'package:mise_and_batch/src/shared/application/ports/id_generator_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 
 final class _FakeSyncStatusPort implements SyncStatusPort {
   _FakeSyncStatusPort(this._state);

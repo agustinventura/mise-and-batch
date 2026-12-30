@@ -118,11 +118,11 @@ flowchart LR
 
 Reglas vinculantes de arquitectura ([ADR-001](../adrs/ADR-001-arquitectura-general-y-limites-de-capas.md), [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-de-calidad.md)):
 
-1. **Regla 1 (visibilidad simétrica en el DAG):** un módulo solo importa `domain` de módulos aguas arriba (`shared ← household ← recipes ← weekly_menu ← shopping_list`), salvo `shared/presentation` que puede importarse desde cualquier `presentation/`. Nunca se importa `infrastructure/` ni `presentation/` de otro módulo funcional.
+1. **Regla 1 (visibilidad simétrica en el DAG):** un módulo (salvo `domain`, que solo importa `domain`) puede importar `domain` y `application/ports/` de módulos aguas arriba (`shared ← household ← recipes ← weekly_menu ← shopping_list`), además de `shared/presentation` desde `presentation/` y `shared/infrastructure` desde `infrastructure/`. Nunca se importan casos de uso, `infrastructure/` ni `presentation/` de otro módulo funcional.
 2. **Regla 2 (IDs tipados vs. entidades completas):** el estado interno de los agregados (`Recipe`, `ActiveWeeklyMenu`, `DishAssignment`, `ShoppingList`) referencia a otros agregados exclusivamente por ID tipado (`HouseholdId`, `MemberId`, `RecipeId`); los servicios de dominio, casos de uso y vistas operan directamente con las entidades de dominio completas sin DTOs inter-módulo.
 3. **Dos puertos estrechos de inversión de dependencias (DIP) para preservar el DAG sin ciclos:**
-   - **`RecipeUsageQueryPort`** declarado en `recipes/domain` e implementado por `weekly_menu` para bloquear edición/borrado de recetas en uso (`CU-03.3`).
-   - **`WeeklyMenuCyclePort`** declarado en `weekly_menu/domain` e implementado por `shopping_list/application` para que la Vista 3 (`weekly_menu/presentation`) dispare **"Generar lista"** (`CU-06`) y **"Nuevo menú"** (`CU-09`) sin importar `shopping_list`.
+   - **`RecipeUsageQueryPort`** declarado en `recipes/application/ports` e implementado por `weekly_menu` para bloquear edición/borrado de recetas en uso (`CU-03.3`).
+   - **`WeeklyMenuCyclePort`** declarado en `weekly_menu/application/ports` e implementado por `shopping_list/application` para que la Vista 3 (`weekly_menu/presentation`) dispare **"Generar lista"** (`CU-06`) y **"Nuevo menú"** (`CU-09`) sin importar `shopping_list`.
 4. **Cero acoplamiento de rutas entre pantallas:** `lib/app/router.dart` inyecta callbacks explícitos de navegación a las pantallas de cada módulo, manteniendo completamente aislados los carriles paralelos de UI.
 
 ### 2.5. Árbol canónico del repositorio
@@ -163,26 +163,32 @@ mise-and-batch/
 │   └── src/
 │       ├── shared/
 │       │   ├── domain/
+│       │   ├── application/
+│       │   │   └── ports/
 │       │   ├── infrastructure/
 │       │   └── presentation/
 │       ├── household/
 │       │   ├── domain/
 │       │   ├── application/
+│       │   │   └── ports/
 │       │   ├── infrastructure/
 │       │   └── presentation/
 │       ├── recipes/
 │       │   ├── domain/
 │       │   ├── application/
+│       │   │   └── ports/
 │       │   ├── infrastructure/
 │       │   └── presentation/
 │       ├── weekly_menu/
 │       │   ├── domain/
 │       │   ├── application/
+│       │   │   └── ports/
 │       │   ├── infrastructure/
 │       │   └── presentation/
 │       └── shopping_list/
 │           ├── domain/
 │           ├── application/
+│           │   └── ports/
 │           ├── infrastructure/
 │           └── presentation/
 ├── test/
@@ -205,7 +211,7 @@ mise-and-batch/
 
 Todos los archivos bajo `lib/src/*/domain/` y `lib/src/*/application/` son **Dart 3 puro** (cero imports de `package:flutter`, `dart:io`, `supabase_flutter`, `flutter_riverpod` o `go_router`, y cero `part '*.g.dart'`). Los tipos de fallo de dominio no contienen frases en español para UI ([ADR-009](../adrs/ADR-009-manejo-de-errores-validaciones-y-diagnostico-minimo.md)).
 
-### 3.1. Módulo `shared` (`lib/src/shared/domain/`)
+### 3.1. Módulo `shared` (`lib/src/shared/`)
 
 #### `result.dart` y `app_failure.dart`
 
@@ -353,7 +359,7 @@ final class IncompatibleUnitAdjustment extends QuantityFailure {
 }
 ```
 
-#### `sync_status_port.dart`, `id_generator_port.dart` y `diagnostic_logger.dart`
+#### Puertos transversales (`lib/src/shared/application/ports/`: `sync_status_port.dart`, `id_generator_port.dart` y `diagnostic_logger.dart`)
 
 ```dart
 enum SyncConnectionState { connected, reconnecting, offline }
@@ -392,7 +398,7 @@ abstract interface class DiagnosticLogger {
   - `Household({required HouseholdId id, required String name, required List<Member> members})` (invariante: `name.trim().isNotEmpty`, `members.isNotEmpty`; utilidades `bool containsMember(MemberId id)` y `Member? findMember(MemberId id)`).
 - **Fallos (`domain/household_failure.dart`):**
   - `sealed class HouseholdFailure` → `MemberNotInHousehold(MemberId memberId)`, `HouseholdNotFound(HouseholdId householdId)`.
-- **Puertos (`domain/household_repository_port.dart`, `domain/active_profile_store_port.dart`):**
+- **Puertos (`application/ports/household_repository_port.dart`, `application/ports/active_profile_store_port.dart`):**
   ```dart
   abstract interface class HouseholdRepositoryPort {
     Stream<Household> watchHousehold(HouseholdId householdId);
@@ -460,7 +466,7 @@ abstract interface class DiagnosticLogger {
     final RecipeId recipeId;
   }
   ```
-- **Puertos (`domain/recipe_repository_port.dart`, `domain/recipe_usage_query_port.dart`):**
+- **Puertos (`application/ports/recipe_repository_port.dart`, `application/ports/recipe_usage_query_port.dart`):**
   ```dart
   abstract interface class RecipeRepositoryPort {
     Stream<List<Recipe>> watchRecipes(HouseholdId householdId);
@@ -474,7 +480,7 @@ abstract interface class DiagnosticLogger {
     });
   }
 
-  /// Puerto DIP: declarado en recipes/domain e implementado por weekly_menu.
+  /// Puerto DIP: declarado en recipes/application/ports e implementado por weekly_menu.
   abstract interface class RecipeUsageQueryPort {
     Stream<bool> watchIsRecipeInActiveMenu({
       required HouseholdId householdId,
@@ -532,7 +538,7 @@ abstract interface class DiagnosticLogger {
     final AssignmentId assignmentId;
   }
   ```
-- **Puertos (`domain/weekly_menu_repository_port.dart`, `domain/weekly_menu_cycle_port.dart`):**
+- **Puertos (`application/ports/weekly_menu_repository_port.dart`, `application/ports/weekly_menu_cycle_port.dart`):**
   ```dart
   abstract interface class WeeklyMenuRepositoryPort {
     Stream<ActiveWeeklyMenu> watchActiveMenu(HouseholdId householdId);
@@ -547,7 +553,7 @@ abstract interface class DiagnosticLogger {
     });
   }
 
-  /// Puerto DIP: declarado en weekly_menu/domain (en T2.1) e implementado por
+  /// Puerto DIP: declarado en weekly_menu/application/ports (en T2.1) e implementado por
   /// shopping_list/application (en T3.1) para que Vista 3 invoque CU-06 y CU-09
   /// y consulte si ya existen ítems de menú sin importar shopping_list (Regla G4).
   abstract interface class WeeklyMenuCyclePort {
@@ -671,7 +677,7 @@ abstract interface class DiagnosticLogger {
        - Si `family == UnitFamily.units` o `UnitFamily.tablespoons`: emitir `(displayName, unit, quantity)`.
     5. Ordenar el resultado de forma determinista por `(displayName.toLowerCase(), unit.index)`.
     6. **Invariante de no-error (`CU-06.4`):** dos ingredientes con el mismo `normalizedName` y distinto `UnitFamily` (p. ej. `Queso — 200 gramos` y `Queso — 2 unidades`, o `Sal — 500 gramos` y `Sal — al gusto`) producen claves distintas y generan líneas separadas válidas; el motor **nunca** devuelve error por magnitudes incompatibles.
-- **Puertos (`domain/shopping_list_repository_port.dart`):**
+- **Puertos (`application/ports/shopping_list_repository_port.dart`):**
   ```dart
   abstract interface class ShoppingListRepositoryPort {
     Stream<ShoppingList> watchShoppingList(HouseholdId householdId);
@@ -1382,8 +1388,8 @@ Cumpliendo [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-
 - **Verificador arquitectónico (`test/architecture/architecture_test.dart`):** valida en `< 100 ms` las cinco reglas bloqueantes de [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-de-calidad.md):
   - **G1:** cero imports de Flutter/UI/SDKs externos en `**/domain/**` y `**/application/**`.
   - **G2:** cero directivas `part '*.g.dart'` / `part '*.freezed.dart'` en `**/domain/**` y `**/application/**`.
-  - **G3:** aislamiento hexagonal (`domain` no importa fuera; `application` no importa `infrastructure`/`presentation`; `presentation` no importa `infrastructure`).
-  - **G4:** cumplimiento estricto del DAG `shared ← household ← recipes ← weekly_menu ← shopping_list` apuntando solo a `domain` aguas arriba (y `shared/presentation` desde `presentation`).
+  - **G3:** aislamiento hexagonal y ubicación de puertos (`domain` no importa fuera ni declara puertos `*_port.dart`/`abstract interface class`; todos los puertos viven en `application/ports/`; `application` no importa `infrastructure`/`presentation`; `infrastructure` no importa casos de uso de `application/` ni `presentation`; `presentation` no importa `infrastructure`).
+  - **G4:** cumplimiento estricto del DAG `shared ← household ← recipes ← weekly_menu ← shopping_list` apuntando solo a `domain` y `application/ports/` aguas arriba (además de `shared/presentation` desde `presentation` y `shared/infrastructure` desde `infrastructure`).
   - **G5:** cero imports de `dart:io` fuera de `**/infrastructure/**`.
 
 ### 7.4. Progresión de la suite E2E automatizada (`integration_test/`)

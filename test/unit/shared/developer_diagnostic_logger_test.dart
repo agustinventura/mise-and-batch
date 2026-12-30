@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mise_and_batch/src/shared/domain/diagnostic_logger.dart';
+import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_logger.dart';
 
 void main() {

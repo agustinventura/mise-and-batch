@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:mise_and_batch/src/household/domain/household_ids.dart';
+import 'package:mise_and_batch/src/recipes/application/ports/recipe_repository_port.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_failure.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
-import 'package:mise_and_batch/src/recipes/domain/recipe_repository_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
-import 'package:mise_and_batch/src/shared/domain/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_error_mapper.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';

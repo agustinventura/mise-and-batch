@@ -1,12 +1,12 @@
 import 'package:mise_and_batch/src/household/domain/household_ids.dart';
+import 'package:mise_and_batch/src/recipes/application/ports/recipe_repository_port.dart';
+import 'package:mise_and_batch/src/recipes/application/ports/recipe_usage_query_port.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_failure.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
 import 'package:mise_and_batch/src/recipes/domain/recipe_ingredient.dart';
-import 'package:mise_and_batch/src/recipes/domain/recipe_repository_port.dart';
-import 'package:mise_and_batch/src/recipes/domain/recipe_usage_query_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/id_generator_port.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
-import 'package:mise_and_batch/src/shared/domain/id_generator_port.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
 
 final class UpdateRecipeUseCase {

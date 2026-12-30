@@ -140,7 +140,7 @@ flowchart TB
 
 ### 3.3. Idiomas de Dart 3 adoptados en el núcleo
 
-1. **Contratos y puertos:** `abstract interface class` en `domain` para impedir herencia accidental de repositorios o servicios externos.
+1. **Contratos y puertos:** `abstract interface class` en `application/ports/` para impedir herencia accidental de repositorios o servicios externos y mantener `domain/` libre de interfaces de salida.
 2. **Identificadores tipados (`Regla 2` de `ADR-001`):** `extension type` o clases de valor ligeras e inmutables (`HouseholdId`, `MemberId`, `RecipeId`, `AssignmentId`, `ShoppingItemId`) para que el compilador impida cruzar IDs de distintos agregados por error.
 3. **Uniones cerradas y errores de dominio:** `sealed class` para unidades/magnitudes, orígenes de ítem (`MenuItem` vs. `FreeItem`) y resultados/fallos de negocio (`ADR-009`), obligando por compilador a cubrir todos los casos en `switch`.
 

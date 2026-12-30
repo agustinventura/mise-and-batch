@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart' hide DiagnosticLevel;
-import 'package:mise_and_batch/src/shared/domain/diagnostic_logger.dart';
+import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 
 void installGlobalErrorBoundary(
   DiagnosticLogger logger, {

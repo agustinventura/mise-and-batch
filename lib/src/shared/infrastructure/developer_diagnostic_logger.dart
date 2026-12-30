@@ -1,6 +1,6 @@
 import 'dart:developer' as developer;
 
-import 'package:mise_and_batch/src/shared/domain/diagnostic_logger.dart';
+import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 
 final RegExp _jwtPattern = RegExp(
   r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+',

@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
-import 'package:mise_and_batch/src/shared/domain/diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_error_mapper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 

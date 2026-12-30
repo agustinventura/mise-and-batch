@@ -264,7 +264,7 @@ En la `Raíz de Composición` (`main.dart` / `bootstrap` en `app`) se instalan t
 
 #### Contrato de registro local y sanitización
 
-`shared` define una interfaz ligera `DiagnosticLogger` cuya única implementación en el Slice 0 escribe entradas estructuradas locales mediante `dart:developer` (`log()`), legibles al conectar cualquiera de los dos teléfonos Android con `adb logcat`:
+`shared` define en `shared/application/ports/` una interfaz ligera `DiagnosticLogger` cuya única implementación en el Slice 0 escribe entradas estructuradas locales mediante `dart:developer` (`log()`), legibles al conectar cualquiera de los dos teléfonos Android con `adb logcat`:
 
 - **Estructura uniforme de entrada:** `[MiseBatch][<nivel>][<módulo>][<operación>] code=<código> msg=<resumen técnico>` más `error` y `stackTrace` acotado cuando exista.
 - **Política estricta de redacción de secretos (`ADR-006`):** el logger aplica filtrado explícito y prohíbe pasar configuraciones de `--dart-define`, URLs completas con parámetros sensibles, *API keys*, cabeceras `Authorization`, tokens de sesión o identificadores secretos del entorno de *dogfooding*. Solo se registran códigos tipados de fallo (`NetworkUnavailable`, `SyncOperationFailed`), nombres de operación e IDs funcionales no secretos.

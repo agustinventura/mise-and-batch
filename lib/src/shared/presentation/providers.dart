@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mise_and_batch/src/shared/domain/diagnostic_logger.dart';
-import 'package:mise_and_batch/src/shared/domain/id_generator_port.dart';
-import 'package:mise_and_batch/src/shared/domain/sync_status_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
+import 'package:mise_and_batch/src/shared/application/ports/id_generator_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 
 final syncStatusPortProvider = Provider<SyncStatusPort>(
   (ref) => throw UnimplementedError('Override syncStatusPortProvider in root'),

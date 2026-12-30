@@ -71,11 +71,11 @@ mise-and-batch/
 │   │   ├── router.dart
 │   │   └── di_overrides.dart
 │   └── src/                         # Módulos del DAG: shared <- household <- recipes <- weekly_menu <- shopping_list
-│       ├── shared/                  # {domain, infrastructure, presentation} (sin application ni subcapas vacías)
-│       ├── household/               # {domain, application, infrastructure, presentation}
-│       ├── recipes/                 # {domain, application, infrastructure, presentation}
-│       ├── weekly_menu/             # {domain, application, infrastructure, presentation}
-│       └── shopping_list/           # {domain, application, infrastructure, presentation}
+│       ├── shared/                  # {domain, application/ports, infrastructure, presentation}
+│       ├── household/               # {domain, application (+ ports/), infrastructure, presentation}
+│       ├── recipes/                 # {domain, application (+ ports/), infrastructure, presentation}
+│       ├── weekly_menu/             # {domain, application (+ ports/), infrastructure, presentation}
+│       └── shopping_list/           # {domain, application (+ ports/), infrastructure, presentation}
 ├── test/
 │   ├── architecture/
 │   │   └── architecture_test.dart   # Reglas bloqueantes G1-G5 en < 100 ms (ADR-007)
@@ -127,7 +127,7 @@ flowchart LR
 | **2b/2c. Carriles B y C — UI (`T1.3`–`1.4`, `T2.3`–`2.4`, `T3.3`–`3.4`)** | Worktrees hermanos `../mise-and-batch-wt-tX-3` / `wt-tX-4` en ramas `feat/tX.3-ui` / `feat/tX.4-ui` | Subcarpeta o archivos asignados de `lib/src/<mod>/presentation/` y `test/widget/<mod>/` | `pubspec.yaml`, `lib/app/`, `domain/`, `application/`, `infrastructure/`, [backlog.md](../slice-0/backlog.md) |
 | **3. Integración y cierre (`T1.5`, `T2.5`, `T3.5`)** | Secuencial en workspace principal integrando ramas `feat/tX.*` | `lib/app/` (`ProviderScope` overrides en `di_overrides.dart`, rutas de `GoRouter` en `router.dart`, `bootstrap.dart`), `integration_test/`, `docs/slice-0/tasks/` y [backlog.md](../slice-0/backlog.md) | *(Ejecuta Niveles 1–4 completos, elimina worktrees temporales y cierra en commit atómico)* |
 
-- **Regla de parada y escalado en carriles paralelos:** si un agente en el Paso 2 detecta una carencia en un puerto congelado de `domain/`/`application/` o necesita añadir una dependencia en `pubspec.yaml`, **no edita el archivo bloqueado**; se detiene y escala el ajuste al coordinador para aplicarlo de forma controlada antes de continuar.
+- **Regla de parada y escalado en carriles paralelos:** si un agente en el Paso 2 detecta una carencia en un puerto congelado de `application/ports/` o en un contrato de `domain/`/`application/`, o necesita añadir una dependencia en `pubspec.yaml`, **no edita el archivo bloqueado**; se detiene y escala el ajuste al coordinador para aplicarlo de forma controlada antes de continuar.
 - **Disciplina de commits:** *Conventional Commits* en español (`feat(recipes): ...`, `test(shopping-list): ...`, `docs(slice-0): ...`), manteniendo un cierre atómico por tarea verificada en verde.
 
 ### 3.4. Límites de esta decisión (qué NO se decide aquí)

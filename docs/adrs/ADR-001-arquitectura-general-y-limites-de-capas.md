@@ -110,7 +110,7 @@ flowchart LR
 ```
 
 1. **Autonomía de negocio en el cliente:** toda validación, invariante, escalado por multiplicador, conversión métrica, consolidación de lista y regla de ciclo de menú corre localmente en la app móvil.
-2. **Cero servidor intermedio en Slice 0:** la persistencia compartida y el tachado concurrente casi inmediato entre ambos móviles Android se delegan a un backend gestionado de datos/sync detrás de puertos del dominio (`ADR-003`, `ADR-004`).
+2. **Cero servidor intermedio en Slice 0:** la persistencia compartida y el tachado concurrente casi inmediato entre ambos móviles Android se delegan a un backend gestionado de datos/sync detrás de puertos en `application/ports/` (`ADR-003`, `ADR-004`).
 3. **Funciones externas acotadas en slices posteriores:** solo responsabilidades intrínsecamente externas al dispositivo (caducidad/validación de *Magic Links* `PH-7` y avisos diferidos `PH-8` en Slice 3) se ejecutarán en funciones *serverless* o reglas del backend, sin duplicar nunca la lógica culinaria.
 
 ### 3.2. Capas internas y dirección de dependencias
@@ -123,15 +123,16 @@ flowchart TD
 
     subgraph Modulo["Estructura interna de cada Módulo Funcional"]
         UI["Presentación (Vistas, Widgets, Estado de UI)"]
-        APP["Aplicación (Casos de Uso CU-01..CU-10)"]
-        DOM["Dominio Puro (Entidades, Value Objects, Motores, Puertos)"]
+        APP["Aplicación (Casos de Uso CU-01..CU-10 y Puertos application/ports/)"]
+        DOM["Dominio Puro (Entidades, Value Objects, Motores, Errores)"]
         INFRA["Infraestructura (Repositorios, DTOs, Adaptadores Sync y Local)"]
     end
 
-    UI -->|"ejecuta comandos"| APP
-    UI -->|"consume tipos y streams"| DOM
-    APP -->|"orquesta entidades y puertos"| DOM
-    INFRA -->|"implementa puertos y mapea a"| DOM
+    UI -->|"ejecuta comandos y consume streams"| APP
+    UI -->|"consume tipos"| DOM
+    APP -->|"orquesta"| DOM
+    INFRA -->|"implementa puertos de"| APP
+    INFRA -->|"mapea a"| DOM
 
     ROOT -.->|"inyecta"| INFRA
     ROOT -.->|"ensambla"| APP
@@ -140,13 +141,13 @@ flowchart TD
 
 | Capa | Responsabilidad principal | Qué puede importar | Qué tiene prohibido importar |
 | --- | --- | --- | --- |
-| **`domain`** | Entidades, *Value Objects* (`CanonicalUnit`, `Quantity`, `Multiplier`, IDs tipados), motores puros (`ConsolidationEngine`), errores de negocio y **Puertos** (interfaces). | Lenguaje base y capas `domain` aguas arriba en el DAG. | Framework UI (`flutter`), SDKs de BD/BaaS/red, plugins nativos Android, `application`, `infrastructure`, `presentation`. |
-| **`application`** | Casos de uso con lógica de orquestación trazables a `CU-01`..`CU-10` (p. ej. bloqueo `CU-03.3`, regeneración parcial `CU-06.5`, nuevo menú `CU-09.2`). | `domain` propio y `domain` de módulos aguas arriba en el DAG. | Framework UI, SDKs externos, clases concretas de `infrastructure` o `presentation`. |
-| **`infrastructure`** | Implementación concreta de los puertos (BD/sync remoto, persistencia local del perfil activo `CU-01`, *seed* `ADR-008`), DTOs físicos y *mappers*. | `domain` que implementa y SDKs externos autorizados en `ADR-002`/`003`/`004`. | `presentation` y detalles internos de otros adaptadores no relacionados. |
-| **`presentation`** | Las 4 vistas del Slice 0, widgets táctiles, navegación y estado reactivo de UI (`ADR-005`). | `application` y `domain` (tipos, errores, puertos/streams de lectura), framework UI. | Cualquier archivo de `infrastructure` o SDK de persistencia/red. |
+| **`domain`** | Entidades, *Value Objects* (`CanonicalUnit`, `Quantity`, `Multiplier`, IDs tipados), motores puros (`ConsolidationEngine`) y errores de negocio. | Lenguaje base y capas `domain` aguas arriba en el DAG. | Framework UI (`flutter`), SDKs de BD/BaaS/red, plugins nativos Android, puertos (`application/ports/`), `application`, `infrastructure`, `presentation`. |
+| **`application`** | Casos de uso con lógica de orquestación trazables a `CU-01`..`CU-10` (p. ej. bloqueo `CU-03.3`, regeneración parcial `CU-06.5`, nuevo menú `CU-09.2`) y **Puertos** (interfaces en `application/ports/`). | `domain` propio y `domain` / `application/ports/` de módulos aguas arriba en el DAG. | Framework UI, SDKs externos, clases concretas de `infrastructure` o `presentation`. |
+| **`infrastructure`** | Implementación concreta de los puertos (BD/sync remoto, persistencia local del perfil activo `CU-01`, *seed* `ADR-008`), DTOs físicos y *mappers*. | `application/ports/` y `domain` que implementa, `shared/infrastructure` y SDKs externos autorizados en `ADR-002`/`003`/`004`. | Casos de uso de `application/` (fuera de `ports/`), `presentation` y detalles internos de otros adaptadores no relacionados. |
+| **`presentation`** | Las 4 vistas del Slice 0, widgets táctiles, navegación y estado reactivo de UI (`ADR-005`). | `application` (casos de uso y puertos/streams en `application/ports/`), `domain` (tipos, errores), `shared/presentation` y framework UI. | Cualquier archivo de `infrastructure` o SDK de persistencia/red. |
 | **`app` (*Root*)** | Punto único de arranque, configuración de entorno e inyección de dependencias (*wiring*). | Todas las capas exclusivamente para instanciar y conectar contratos. | Contener reglas de negocio o lógica de vistas. |
 
-**Regla de pragmatismo (anti-*boilerplate*):** no se crearán clases *UseCase* pasamanos de una sola línea para consultas reactivas simples sin lógica de negocio; `presentation` puede suscribirse directamente a los contratos de lectura/*streams* definidos en los puertos del dominio.
+**Regla de pragmatismo (anti-*boilerplate*):** no se crearán clases *UseCase* pasamanos de una sola línea para consultas reactivas simples sin lógica de negocio; `presentation` puede suscribirse directamente a los contratos de lectura/*streams* definidos en los puertos de `application/ports/`.
 
 ### 3.3. Partición modular, DAG y reglas simétricas entre módulos y agregados
 
@@ -168,16 +169,16 @@ flowchart LR
 
 *(Nota: la visibilidad hacia la capa `domain` aguas arriba es transitiva: p. ej. `shopping_list` puede usar `domain` de `weekly_menu`, `recipes`, `household` y `shared`).*
 
-1. **`shared`:** primitivos transversales de dominio (`CanonicalUnit`, `Quantity`, formateo de hasta 2 decimales limpios sin redondeo al alza, errores base) y tema/componentes visuales genéricos (en su subcapa de presentación). No depende de ningún módulo funcional.
+1. **`shared`:** primitivos transversales de dominio (`CanonicalUnit`, `Quantity`, formateo de hasta 2 decimales limpios sin redondeo al alza, errores base), puertos transversales en `shared/application/ports/` (`IdGeneratorPort`, `SyncStatusPort`, `DiagnosticLogger`) y utilidades/componentes visuales genéricos (en sus subcapas `infrastructure` y `presentation`). No depende de ningún módulo funcional.
 2. **`household`:** `Household`, `Member` (cardinalidad `1:N`) y gestión del perfil activo en el dispositivo (`CU-01`).
-3. **`recipes`:** catálogo de `Recipe` e ingredientes estructurados (`CU-02`, `CU-03`). Para comprobar si una receta está asignada al menú activo (`CU-03.3`) **sin crear dependencia circular con `weekly_menu`**, `recipes/domain` define el puerto estrecho `RecipeUsageQueryPort` y `weekly_menu` (o el ensamblaje en `app`) aporta su implementación.
+3. **`recipes`:** catálogo de `Recipe` e ingredientes estructurados (`CU-02`, `CU-03`). Para comprobar si una receta está asignada al menú activo (`CU-03.3`) **sin crear dependencia circular con `weekly_menu`**, `recipes/application/ports` define el puerto estrecho `RecipeUsageQueryPort` y `weekly_menu` (o el ensamblaje en `app`) aporta su implementación.
 4. **`weekly_menu`:** `ActiveWeeklyMenu` (7 días × 4 franjas = 28 huecos), `DishAssignment` apilable (`PH-10`), `Multiplier` (`0,5x`, `1x`, `2x`) y relación explícita `N:M` con `1..N` miembros (`CU-04`, `CU-05`).
 5. **`shopping_list`:** `ShoppingList` única y continua, diferenciación interna `MenuShoppingItem` vs. `FreeShoppingItem` (`PH-6`), `ConsolidationEngine`, tachado concurrente, ajuste manual de cantidades (`CU-06`, `CU-07`, `CU-08`, `CU-10`) y coordinación de cierre de ciclo (`CU-09`).
 
 Para evitar asimetrías o acoplamientos ocultos, todos los módulos se rigen por **dos reglas simétricas**:
 
 1. **Regla 1 — Visibilidad uniforme entre módulos en el DAG:**
-   Cualquier módulo puede importar libremente **tipos de la capa `domain`** (entidades, *value objects*, IDs tipados, errores y puertos de consulta) de cualquier módulo situado aguas arriba en el DAG (`shared ← household ← recipes ← weekly_menu ← shopping_list`), y **nunca** su `infrastructure` ni su `presentation`. Esta regla aplica por igual a todos los módulos y evita crear DTOs o *mappers* redundantes entre módulos hermanos del mismo dominio.
+   Cualquier módulo (salvo `domain`, que solo importa `domain`) puede importar libremente **tipos de la capa `domain`** (entidades, *value objects*, IDs tipados, errores) y **puertos de `application/ports/`** de cualquier módulo situado aguas arriba en el DAG (`shared ← household ← recipes ← weekly_menu ← shopping_list`), y **nunca** sus casos de uso, `infrastructure` ni `presentation` (salvo `shared/presentation` desde `presentation` y `shared/infrastructure` desde `infrastructure`). Esta regla aplica por igual a todos los módulos y evita crear DTOs o *mappers* redundantes entre módulos hermanos del mismo dominio.
 2. **Regla 2 — Referencia por ID tipado entre Agregados frente a uso de entidades completas en operaciones:**
    - **En el estado de los Agregados:** todo agregado referencia a otros agregados únicamente mediante su **identificador tipado de dominio** (`HouseholdId`, `MemberId`, `RecipeId`) —tanto `Recipe` respecto a `Household`, como `DishAssignment` respecto a `Recipe` y `Member`, o `ShoppingList` respecto a `Household`— evitando acoplar ciclos de vida o anidar estado mutable ajeno.
    - **En Servicios de Dominio, Casos de Uso y Vistas:** las operaciones que cruzan agregados (como `ConsolidationEngine`, validaciones de `application` o vistas que muestran el título de una receta y el nombre del miembro asignado) reciben y operan directamente con las **entidades y tipos de dominio completos** (`Household`, `Member`, `Recipe`, `ActiveWeeklyMenu`).
@@ -287,7 +288,7 @@ El cumplimiento de este ADR se verificará en `docs/slice-0/tech-spec.md` (`T0.1
 
 1. **Pureza del núcleo:** ningún archivo en `**/domain/**` ni `**/application/**` importa paquetes del framework de UI, SDKs de persistencia/sincronización, clientes HTTP ni plugins nativos de Android (comprobado automáticamente según `ADR-007`).
 2. **Desacoplamiento `presentation` ↔ `infrastructure`:** ningún archivo en `**/presentation/**` importa clases de `**/infrastructure/**`; el cableado vive exclusivamente en la `Raíz de Composición` (`app`).
-3. **Cumplimiento del DAG y de la Regla 1 (visibilidad simétrica):** las importaciones entre módulos respetan el orden `shared ← household ← recipes ← weekly_menu ← shopping_list`, apuntan únicamente a la subcapa `domain` de módulos aguas arriba y no contienen ciclos (incluyendo la inversión vía `RecipeUsageQueryPort` para `CU-03.3`).
+3. **Cumplimiento del DAG y de la Regla 1 (visibilidad simétrica):** las importaciones entre módulos respetan el orden `shared ← household ← recipes ← weekly_menu ← shopping_list`, apuntan únicamente a `domain` o `application/ports/` de módulos aguas arriba (salvo `shared/presentation` desde `presentation` y `shared/infrastructure` desde `infrastructure`), los puertos residen exclusivamente en `application/ports/` (nunca en `domain/`), `infrastructure` no importa casos de uso de `application/` y no existen ciclos (incluyendo la inversión vía `RecipeUsageQueryPort` para `CU-03.3` y `WeeklyMenuCyclePort` para `CU-06`/`CU-09`).
 4. **Cumplimiento de la Regla 2 (referencias entre agregados):** las entidades/agregados (`Household`, `Recipe`, `ActiveWeeklyMenu`/`DishAssignment`, `ShoppingList`) referencian otros agregados en su estado interno únicamente mediante IDs tipados (`HouseholdId`, `MemberId`, `RecipeId`), mientras que servicios de dominio y casos de uso operan con tipos `domain` sin DTOs inter-módulo.
 5. **Suite BDD/TDD en memoria:** todos los escenarios de negocio de `CU-01` a `CU-10` corren en memoria contra `domain` y `application` usando dobles de los puertos, sin red, sin base de datos externa y sin emulador Android.
 6. **Fronteras disjuntas para carriles paralelos:** en `docs/slice-0/tech-spec.md` y en `docs/slice-0/tasks/`, las tareas paralelas de Persistencia (`T1.2`, `T2.2`, `T3.2`) y de UI (`T1.3`–`T1.4`, `T2.3`–`T2.4`, `T3.3`–`T3.4`) modifican rutas disjuntas (`infrastructure/` frente a `presentation/`).

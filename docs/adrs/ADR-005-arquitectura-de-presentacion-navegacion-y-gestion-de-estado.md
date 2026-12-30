@@ -22,12 +22,12 @@ Para poder redactar `docs/slice-0/tech-spec.md` (`T0.11`) y paralelizar la const
 
 #### Opción A1: Riverpod manual con flutter_riverpod sin generación de código
 
-Uso de `flutter_riverpod` declarando explícitamente en Dart 3 `Provider`, `StreamProvider`, `Notifier` y `AsyncNotifier` (con modificadores `.autoDispose` y `.family` donde aplique), prescindiendo por completo de `riverpod_annotation`, `riverpod_generator` y `build_runner`. Los contratos de los puertos de `domain` se exponen como `Provider<Puerto>` abstractos cuyos valores reales de `infrastructure` se inyectan exclusivamente mediante `ProviderScope(overrides: [...])` en la `Raíz de Composición` (`app`).
+Uso de `flutter_riverpod` declarando explícitamente en Dart 3 `Provider`, `StreamProvider`, `Notifier` y `AsyncNotifier` (con modificadores `.autoDispose` y `.family` donde aplique), prescindiendo por completo de `riverpod_annotation`, `riverpod_generator` y `build_runner`. Los contratos de los puertos de `application/ports/` se exponen como `Provider<Puerto>` abstractos cuyos valores reales de `infrastructure` se inyectan exclusivamente mediante `ProviderScope(overrides: [...])` en la `Raíz de Composición` (`app`).
 
 - **Pros:**
   - **Cero `build_runner` y cero `get_it`:** un único mecanismo ligero resuelve estado reactivo, composición de `Stream` e inyección de dependencias sin archivos `*.g.dart` ni *service locators* globales mutables.
   - **Composición declarativa de `Stream` y *pattern matching* en Dart 3:** `AsyncValue` (`AsyncData`, `AsyncLoading`, `AsyncError`) permite cruzar de forma reactiva varios flujos (p. ej. `ActiveWeeklyMenu` + catálogo de `Recipe` + `Member` en la Vista 3, o `Recipe` + `RecipeUsageQueryPort` en la Vista 2) gestionando suscripciones y `dispose` automáticamente.
-  - **Cumplimiento estricto de `ADR-001` y *Widget Tests* herméticos:** las lecturas simples consumen los `Stream` de los puertos sin *UseCases* pasamanos, `presentation` solo conoce interfaces de `domain`, y cada *Widget Test* monta su propio `ProviderScope` aislado en milisegundos.
+  - **Cumplimiento estricto de `ADR-001` y *Widget Tests* herméticos:** las lecturas simples consumen los `Stream` de los puertos sin *UseCases* pasamanos, `presentation` solo conoce interfaces de `application/ports/` y tipos de `domain`, y cada *Widget Test* monta su propio `ProviderScope` aislado en milisegundos.
 - **Contras:**
   - La declaración manual en **Riverpod `^2.6.x`** es ligeramente más verbosa que las anotaciones `@riverpod` (unas 3–4 líneas por `AutoDisposeNotifierProvider`), y exige disciplina para no meter reglas de dominio dentro de los `Notifier` de UI.
 
@@ -117,13 +117,13 @@ Un widget raíz comprueba con un `if` si existe perfil activo para mostrar el se
 
 ### 2.4. Dimensión D: Persistencia local del perfil activo seleccionado (`CU-01`)
 
-- **Opción E1 — Puerto `ActiveProfileStorePort` en `household/domain` + adaptador `shared_preferences` en `household/infrastructure` (Elegida):** almacena en el dispositivo únicamente el valor primitivo del `MemberId` activo bajo una clave local dedicada. La vista cruza ese `MemberId` con la lista reactiva `Household.members` (`1:N`) del hogar compartido.
+- **Opción E1 — Puerto `ActiveProfileStorePort` en `household/application/ports` + adaptador `shared_preferences` en `household/infrastructure` (Elegida):** almacena en el dispositivo únicamente el valor primitivo del `MemberId` activo bajo una clave local dedicada. La vista cruza ese `MemberId` con la lista reactiva `Household.members` (`1:N`) del hogar compartido.
   - *Pros:* cambio instantáneo entre Miembro A y Miembro B (`CU-01.2`), persistencia entre reinicios (`CU-01.1`), cero riesgo de pisar la identidad del otro teléfono ni tocar datos compartidos, y dependencia oficial ultraligera (`shared_preferences`) sustituible en tests por un doble en memoria de 10 líneas.
   - *Contras:* ninguno relevante para un único identificador escalar.
 - **Opción E2 — Guardar el perfil activo en memoria o en el registro remoto del hogar:** en memoria incumple `CU-01.1` al cerrar la app; en remoto rompe la operación multi-dispositivo (cambiar de perfil en el Móvil A cambiaría también el perfil del Móvil B).
 - **Opción E3 — Base de datos SQLite/Drift local en el Slice 0 solo para `CU-01`:** sobrecoste innecesario antes del Slice 2 (`PH-9`) para persistir una única clave escalar.
 
-| Criterio | E1: Puerto dominio + `shared_preferences` (Elegida) | E2: Memoria o campo remoto | E3: BD SQL local en Slice 0 |
+| Criterio | E1: Puerto en `application/ports` + `shared_preferences` (Elegida) | E2: Memoria o campo remoto | E3: BD SQL local en Slice 0 |
 | --- | :---: | :---: | :---: |
 | Persiste al cerrar y reabrir la app (`CU-01.1`) | Sí | No (memoria) / Colisiona entre móviles (remoto) | Sí |
 | Cambio instantáneo sin alterar datos del hogar (`CU-01.2`) | **Sí** (solo actualiza clave local) | Frágil | Sí |
@@ -136,7 +136,7 @@ Adoptamos la combinación **Opción A1 + Opción B1 + Opciones C1/D1 + Opción E
 1. **Gestión de estado y DI:** **`flutter_riverpod ^2.6.x` manual (fijado en la serie mayor 2.x, sin `riverpod_generator` ni `build_runner`)**, inyectando las implementaciones concretas de `infrastructure` exclusivamente mediante `ProviderScope(overrides: [...])` en la `Raíz de Composición` (`app`) para evitar que agentes de IA mezclen APIs de Riverpod 2.x (`AutoDisposeNotifier`) y 3.x.
 2. **Navegación y ergonomía:** **`go_router` manual (sin `go_router_builder`)** sobre un **Shell Material 3 vertical a una mano** con `NavigationBar` inferior de 3 destinos (**Menú Semanal**, **Lista de la Compra**, **Recetas**), selector superior de **Perfil Activo**, banner no intrusivo de estado de sincronización y puerta reactiva hacia el **Selector de Perfil** inicial.
 3. **Formularios y tablero `7x4`:** estado efímero inmutable controlado por `AutoDisposeNotifier` para el formulario dinámico de recetas (`CU-02`/`CU-03`) y exploración del tablero semanal mediante selector superior de días (`L`–`D`) sincronizado con lista vertical continua preparada para `PH-3`.
-4. **Perfil activo local (`CU-01`):** puerto `ActiveProfileStorePort` en `household/domain` implementado en `household/infrastructure` con `shared_preferences` guardando únicamente el `MemberId` activo en ese dispositivo.
+4. **Perfil activo local (`CU-01`):** puerto `ActiveProfileStorePort` en `household/application/ports` implementado en `household/infrastructure` con `shared_preferences` guardando únicamente el `MemberId` activo en ese dispositivo.
 
 ### 3.1. Arquitectura reactiva e inyección de dependencias en la Raíz de Composición
 
@@ -152,7 +152,7 @@ flowchart TB
     end
 
     subgraph Core["Núcleo Puro Dart 3 (Domain + Application)"]
-        PORTS["Puertos abstract interface class (Repositorios, RecipeUsageQueryPort, ActiveProfileStorePort)"]
+        PORTS["Puertos abstract interface class en application/ports/ (Repositorios, RecipeUsageQueryPort, ActiveProfileStorePort)"]
         USECASES["Casos de Uso Application (CU-01..CU-10 con orquestación)"]
     end
 
@@ -178,7 +178,7 @@ flowchart TB
 
 **Reglas operativas de Riverpod y DI para proteger el DAG de `ADR-001`:**
 
-1. **Prohibición total de `infrastructure` en `presentation`:** cada módulo expone sus proveedores de puerto tipados contra las interfaces `abstract interface class` de `domain` con cuerpo `(ref) => throw UnimplementedError(...)`. Solo `app` importa los adaptadores de `infrastructure` para rellenar `overrides` al arrancar (y `test/` para inyectar dobles en memoria).
+1. **Prohibición total de `infrastructure` en `presentation`:** cada módulo expone sus proveedores de puerto tipados contra las interfaces `abstract interface class` de `application/ports/` con cuerpo `(ref) => throw UnimplementedError(...)`. Solo `app` importa los adaptadores de `infrastructure` para rellenar `overrides` al arrancar (y `test/` para inyectar dobles en memoria).
 2. **Lecturas reactivas directas vs. comandos de negocio:**
    - Las vistas se suscriben mediante `StreamProvider` directamente a los flujos de lectura de los puertos (`watchHousehold`, `watchRecipes`, `watchActiveMenu`, `watchShoppingList`, `watchSyncStatus`), cumpliendo la regla anti-*boilerplate* de `ADR-001`.
    - Toda mutación o regla con invariantes/orquestación (`CU-02` a `CU-10`) pasa por entidades de `domain` o casos de uso de `application`, invocados desde métodos explícitos en un `Notifier`/`AsyncNotifier` de la vista.
@@ -286,7 +286,7 @@ stateDiagram-v2
 
 Para cumplir `CU-01` respetando `ADR-001` y la cardinalidad `1:N` del hogar:
 
-1. **Contrato en `household/domain`:**
+1. **Contrato en `household/application/ports`:**
    - Se define `abstract interface class ActiveProfileStorePort` con operaciones asíncronas mínimas sobre `MemberId`: `readActiveMemberId()`, `writeActiveMemberId(MemberId id)` y `clearActiveMemberId()`.
 2. **Adaptador en `household/infrastructure`:**
    - `SharedPreferencesActiveProfileStore` implementa el puerto usando el paquete oficial `shared_preferences`, persistiendo únicamente el identificador string (`mise_and_batch.active_member_id`) en el almacenamiento local de preferencias de Android (y `NSUserDefaults` cuando se habilite iOS).

@@ -130,7 +130,7 @@ Característica: CU-06 Generar y regenerar la lista de la compra consolidada
   - **Modo estricto (*fail-fast*):** falla inmediatamente si un paso del `.feature` no coincide con ninguna definición, si coincide con más de una (ambigüedad) o si falla el parseo de un parámetro/tabla.
   - **Sin duplicación innecesaria:** los *step definitions* (`test/steps/`) se organizan por módulo respetando el DAG de `ADR-001` y reutilizan los mismos **Fakes de contrato** (`test/helpers/fakes/`) usados en Nivel 2.
 - **TDD de grano fino complementario:** cubre casos frontera matemáticos y de invariantes (`0,1 + 0,2`, `1,2 - 0,4`, `0,25 × 0,5 = 0,125` sin redondear al alza, umbral `999 g` vs. `1000 g → 1 kg`, inmunidad de `"al gusto"`).
-- **Fakes frente a Mocks:** prohibido usar generadores de mocks (`mockito` / `build_runner`). Cada puerto de `domain` tiene un *Fake* reactivo en memoria (`StreamController.broadcast()`) verificado por los mismos **Contract Tests** que su adaptador real en Nivel 3.
+- **Fakes frente a Mocks:** prohibido usar generadores de mocks (`mockito` / `build_runner`). Cada puerto de `application/ports/` tiene un *Fake* reactivo en memoria (`StreamController.broadcast()`) verificado por los mismos **Contract Tests** que su adaptador real en Nivel 3.
 
 | Micro-hito (Tarea secuencial) | Archivos `.feature` en `test/features/` | Escenarios | Blindajes clave validados |
 | --- | --- | :---: | --- |
@@ -184,8 +184,8 @@ flowchart LR
 | --- | --- | --- | --- |
 | **G1** | **Pureza del núcleo (`domain` y `application`)** | Import de `package:flutter/**`, `dart:ui`, plugins nativos o SDKs externos (Supabase, Riverpod, GoRouter, etc.) dentro de `**/domain/**` o `**/application/**`. | `ADR-001`, `ADR-002` |
 | **G2** | **Cero `build_runner` en el núcleo** | Presencia de `part '*.g.dart'` / `part '*.freezed.dart'` o archivos generados en `**/domain/**` o `**/application/**`. | `ADR-002` |
-| **G3** | **Aislamiento entre anillos hexagonales** | `domain` importa capas externas; `application` importa `infrastructure`/`presentation`; o `presentation` importa `infrastructure` (solo `app/` cablea `infrastructure`). | `ADR-001` |
-| **G4** | **Cumplimiento del DAG modular y Regla 1** | Inversión del orden `shared ← household ← recipes ← weekly_menu ← shopping_list` o importación desde otro módulo de algo distinto a su subcapa `domain` (salvo `shared/presentation` desde `presentation`). | `ADR-001` |
+| **G3** | **Aislamiento entre anillos hexagonales y ubicación de puertos** | `domain` importa capas externas o declara puertos (`*_port.dart` / `abstract interface class`); puertos sueltos en `application/` fuera de `application/ports/`; `application` importa `infrastructure`/`presentation`; `infrastructure` importa casos de uso de `application/` (fuera de `ports/`) o `presentation`; o `presentation` importa `infrastructure` (solo `app/` cablea `infrastructure`). | `ADR-001`, `ADR-010` |
+| **G4** | **Cumplimiento del DAG modular y Regla 1** | Inversión del orden `shared ← household ← recipes ← weekly_menu ← shopping_list` o importación desde otro módulo de algo distinto a `domain` o `application/ports/` (salvo `shared/presentation` desde `presentation` y `shared/infrastructure` desde `infrastructure`). | `ADR-001` |
 | **G5** | **Portabilidad multiplataforma móvil** | Import de `dart:io` fuera de `**/infrastructure/**`, protegiendo la futura compilación iOS. | `ADR-002` |
 
 ### 3.4. Flujo operativo por micro-hito y comandos de verificación de cierre

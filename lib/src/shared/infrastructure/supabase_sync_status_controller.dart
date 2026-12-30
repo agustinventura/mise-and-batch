@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:mise_and_batch/src/shared/domain/sync_status_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final class SupabaseSyncStatusController implements SyncStatusPort {

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mise_and_batch/src/shared/domain/sync_status_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 import 'package:mise_and_batch/src/shared/presentation/providers.dart';
 import 'package:mise_and_batch/src/shared/presentation/sync_status_banner.dart';
 

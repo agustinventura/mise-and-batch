@@ -20,8 +20,14 @@ final RegExp _partRegex = RegExp(
   multiLine: true,
 );
 final RegExp _moduleLayerRegex = RegExp(
-  r'^src/([^/]+)/(domain|application|infrastructure|presentation)/',
+  r'^src/([^/]+)/(domain|application|infrastructure|presentation)/(.*)$',
 );
+final RegExp _abstractInterfaceRegex = RegExp(
+  r'\babstract\s+interface\s+class\b',
+);
+
+bool _isApplicationPortPath(String layer, String subPath) =>
+    layer == 'application' && subPath.startsWith('ports/');
 
 String _stripComments(String source) {
   final withoutBlockComments = source.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
@@ -39,7 +45,25 @@ List<String> evaluateArchitectureRules(
     final match = _moduleLayerRegex.firstMatch(normalizedPath);
     final currentModule = match?.group(1);
     final currentLayer = match?.group(2);
+    final currentSubPath = match?.group(3);
     final isCore = currentLayer == 'domain' || currentLayer == 'application';
+
+    // G3: todos los puertos deben declararse en application/ports/.
+    if (currentLayer == 'domain' &&
+        (normalizedPath.endsWith('_port.dart') ||
+            currentSubPath!.startsWith('ports/') ||
+            _abstractInterfaceRegex.hasMatch(cleanSource))) {
+      violations.add(
+        '[G3] $normalizedPath: los puertos deben declararse en application/ports/, no en domain/ (ADR-001).',
+      );
+    }
+    if (currentLayer == 'application' &&
+        normalizedPath.endsWith('_port.dart') &&
+        !currentSubPath!.startsWith('ports/')) {
+      violations.add(
+        '[G3] $normalizedPath: los puertos deben ubicarse en application/ports/ (ADR-001, ADR-010).',
+      );
+    }
 
     // G2: Cero archivos generados ni directivas part '*.g.dart' / '*.freezed.dart' en núcleo.
     if (isCore &&
@@ -103,6 +127,7 @@ List<String> evaluateArchitectureRules(
 
       final targetModule = targetMatch.group(1)!;
       final targetLayer = targetMatch.group(2)!;
+      final targetSubPath = targetMatch.group(3)!;
 
       // G3: aislamiento entre anillos hexagonales dentro del mismo o distinto módulo.
       if (currentLayer == 'domain' && targetLayer != 'domain') {
@@ -124,6 +149,12 @@ List<String> evaluateArchitectureRules(
         violations.add(
           '[G3] $normalizedPath: infrastructure no puede importar presentation ($uri) (ADR-001).',
         );
+      } else if (currentLayer == 'infrastructure' &&
+          targetLayer == 'application' &&
+          !_isApplicationPortPath(targetLayer, targetSubPath)) {
+        violations.add(
+          '[G3] $normalizedPath: infrastructure solo puede importar puertos en application/ports/, no casos de uso ($uri) (ADR-001).',
+        );
       }
 
       // G4: DAG modular y Regla 1.
@@ -139,6 +170,10 @@ List<String> evaluateArchitectureRules(
             '[G4] $normalizedPath: inversión de DAG ($currentModule -> $targetModule) ($uri) (ADR-001).',
           );
         } else {
+          final isApplicationPort = _isApplicationPortPath(
+            targetLayer,
+            targetSubPath,
+          );
           final isSharedPresentation =
               currentLayer == 'presentation' &&
               targetModule == 'shared' &&
@@ -148,10 +183,11 @@ List<String> evaluateArchitectureRules(
               targetModule == 'shared' &&
               targetLayer == 'infrastructure';
           if (targetLayer != 'domain' &&
+              !isApplicationPort &&
               !isSharedPresentation &&
               !isSharedInfrastructure) {
             violations.add(
-              '[G4] $normalizedPath: cruce inter-módulo solo permitido hacia domain, shared/presentation o shared/infrastructure ($uri) (ADR-001).',
+              '[G4] $normalizedPath: cruce inter-módulo solo permitido hacia domain, application/ports, shared/presentation o shared/infrastructure ($uri) (ADR-001).',
             );
           }
         }
@@ -221,7 +257,7 @@ void main() {
       },
     );
 
-    test('G3 detecta acoplamientos prohibidos entre capas hexagonales', () {
+    test('G3 detecta acoplamientos prohibidos entre capas y ubicación de puertos', () {
       final bad = evaluateArchitectureRules({
         'src/recipes/domain/recipe.dart':
             "import 'package:mise_and_batch/src/recipes/application/uc.dart';",
@@ -229,18 +265,26 @@ void main() {
             "import 'package:mise_and_batch/src/recipes/infrastructure/repo.dart';",
         'src/recipes/presentation/view.dart':
             "import 'package:mise_and_batch/src/recipes/infrastructure/repo.dart';",
+        'src/recipes/domain/bad_port.dart': 'class BadPort {}',
+        'src/shared/domain/logger.dart': 'abstract interface class Logger {}',
+        'src/recipes/application/loose_port.dart':
+            'abstract interface class LoosePort {}',
+        'src/recipes/infrastructure/repo.dart':
+            "import 'package:mise_and_batch/src/recipes/application/create_recipe_use_case.dart';",
       });
-      expect(bad.where((v) => v.startsWith('[G3]')).length, 3);
+      expect(bad.where((v) => v.startsWith('[G3]')).length, 7);
 
       final ok = evaluateArchitectureRules({
         'src/recipes/presentation/view.dart':
             "import 'package:mise_and_batch/src/recipes/application/uc.dart';",
+        'src/recipes/infrastructure/repo.dart':
+            "import 'package:mise_and_batch/src/recipes/application/ports/recipe_repository_port.dart';",
       });
       expect(ok, isEmpty);
     });
 
     test(
-      'G4 protege el DAG modular y permite shared/presentation y shared/infrastructure',
+      'G4 protege el DAG modular y permite application/ports, shared/presentation y shared/infrastructure',
       () {
         final bad = evaluateArchitectureRules({
           'src/household/domain/h.dart':
@@ -249,8 +293,10 @@ void main() {
               "import 'package:mise_and_batch/src/household/presentation/p.dart';",
           'src/recipes/infrastructure/repo.dart':
               "import 'package:mise_and_batch/src/household/infrastructure/other.dart';",
+          'src/weekly_menu/application/x.dart':
+              "import 'package:mise_and_batch/src/recipes/application/create_recipe_use_case.dart';",
         });
-        expect(bad.where((v) => v.startsWith('[G4]')).length, 3);
+        expect(bad.where((v) => v.startsWith('[G4]')).length, 4);
 
         final ok = evaluateArchitectureRules({
           'src/recipes/presentation/v.dart':
@@ -259,6 +305,12 @@ void main() {
               "import 'package:mise_and_batch/src/shared/infrastructure/supabase_error_mapper.dart';",
           'src/weekly_menu/domain/m.dart':
               "import 'package:mise_and_batch/src/recipes/domain/r.dart';",
+          'src/recipes/application/uc.dart':
+              "import 'package:mise_and_batch/src/shared/application/ports/id_generator_port.dart';",
+          'src/weekly_menu/infrastructure/q.dart':
+              "import 'package:mise_and_batch/src/recipes/application/ports/recipe_usage_query_port.dart';",
+          'src/shopping_list/application/a.dart':
+              "import 'package:mise_and_batch/src/weekly_menu/application/ports/weekly_menu_cycle_port.dart';",
         });
         expect(ok, isEmpty);
       },

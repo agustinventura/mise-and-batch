@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:mise_and_batch/src/shared/domain/sync_status_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dart';
 
 final class FakeSyncStatusPort implements SyncStatusPort {
   FakeSyncStatusPort({

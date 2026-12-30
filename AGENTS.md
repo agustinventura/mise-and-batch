@@ -17,9 +17,9 @@ Estado maestro del slice: [docs/slice-0/backlog.md](docs/slice-0/backlog.md).
 Monolito modular Flutter (único `pubspec.yaml`, Android en Slice 0):
 
 - `lib/main.dart` y `lib/app/` — única raíz de composición (`ProviderScope` overrides, `GoRouter`, bootstrap y barrera global).
-- `lib/src/<modulo>/{domain,application,infrastructure,presentation}/` — `domain` y `application` son Dart 3 puro.
+- `lib/src/<modulo>/{domain,application,infrastructure,presentation}/` — `domain` y `application` son Dart 3 puro; todos los puertos (*ports*) viven en `application/ports/` (prohibidos en `domain/`).
 - DAG estricto: `shared ← household ← recipes ← weekly_menu ← shopping_list`.
-- Cruces inter-módulo permitidos solo hacia `domain` aguas arriba (y `shared/presentation` desde `presentation`).
+- Cruces inter-módulo permitidos solo hacia `domain` y `application/ports/` aguas arriba (`shared/presentation` desde `presentation`, `shared/infrastructure` desde `infrastructure`).
 - Inversión de dependencias DIP: `RecipeUsageQueryPort` y `WeeklyMenuCyclePort`.
 - Reglas `G1`–`G5` verificadas automáticamente en `test/architecture/architecture_test.dart`.
 

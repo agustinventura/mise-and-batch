@@ -1,4 +1,4 @@
-import 'package:mise_and_batch/src/shared/domain/diagnostic_logger.dart';
+import 'package:mise_and_batch/src/shared/application/ports/diagnostic_logger.dart';
 
 final class RecordedDiagnosticLog {
   const RecordedDiagnosticLog({

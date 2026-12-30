@@ -1,4 +1,4 @@
-import 'package:mise_and_batch/src/shared/domain/id_generator_port.dart';
+import 'package:mise_and_batch/src/shared/application/ports/id_generator_port.dart';
 
 final class SequentialIdGenerator implements IdGeneratorPort {
   SequentialIdGenerator({int startAt = 1}) : _next = startAt;

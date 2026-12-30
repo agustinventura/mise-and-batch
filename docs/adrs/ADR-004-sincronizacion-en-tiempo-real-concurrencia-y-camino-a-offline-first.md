@@ -61,15 +61,15 @@ Prescindir de WebSockets/Realtime en el Slice 0 y refrescar periódicamente las 
 
 ## 3. Decisión
 
-Adoptamos la **Opción A1**: implementar en el **Slice 0** una sincronización **Online-First reactiva basada en Supabase Realtime (`Postgres Changes`), mutaciones granulares por fila / RPCs transaccionales y degradación honesta de conectividad**, diseñada detrás de contratos de puertos en `domain` que permiten inyectar **SQLite local (`Drift`) + motor de sincronización (`PowerSync` o cola *outbox*)** en el **Slice 2 (`PH-9`)** sin modificar el núcleo ni la interfaz.
+Adoptamos la **Opción A1**: implementar en el **Slice 0** una sincronización **Online-First reactiva basada en Supabase Realtime (`Postgres Changes`), mutaciones granulares por fila / RPCs transaccionales y degradación honesta de conectividad**, diseñada detrás de contratos de puertos en `application/ports/` que permiten inyectar **SQLite local (`Drift`) + motor de sincronización (`PowerSync` o cola *outbox*)** en el **Slice 2 (`PH-9`)** sin modificar el núcleo ni la interfaz.
 
-### 3.1. Contratos de puertos en `domain`: Streams de instantáneas y comandos orientados a intención
+### 3.1. Contratos de puertos en `application/ports/`: Streams de instantáneas y comandos orientados a intención
 
 Para que ni `application` ni `presentation` sepan si los datos provienen de red en vivo (Slice 0) o de SQLite local (Slice 2), todos los puertos de repositorio siguen tres reglas:
 
 1. **Lecturas reactivas mediante `Stream<T>` de instantáneas completas de dominio (sin errores en `onError`):** métodos como `watchRecipes(HouseholdId)`, `watchActiveWeeklyMenu(HouseholdId)` y `watchShoppingList(HouseholdId)` emiten colecciones o agregados inmutables de `domain` ya ensamblados (primero la carga inicial y después cada actualización). Para que una caída de red en el supermercado **no** oculte la última instantánea válida en pantalla (`AsyncError` en Riverpod), estos `Stream<T>` nunca emiten excepciones del SDK ni `Result`: cualquier incidencia del canal se canaliza exclusivamente por `SyncStatusPort` y se registra en `DiagnosticLogger` ([ADR-009](ADR-009-manejo-de-errores-validaciones-y-diagnostico-minimo.md)).
 2. **Comandos granulares por intención de negocio devolviendo `Result`:** los puertos exponen acciones atómicas alineadas con los casos de uso (`addFreeItem`, `deleteFreeItem`, `setItemPurchased`, `adjustPendingMenuItemQuantity`, `replacePendingMenuItems`, `addDishAssignment`, `removeDishAssignment`, `resetActiveMenuAndClearPurchased`) que devuelven `Future<Result<T, ...>>` ([ADR-009](ADR-009-manejo-de-errores-validaciones-y-diagnostico-minimo.md)), nunca un `saveShoppingList(fullList)` que sobrescriba el trabajo concurrente del otro móvil.
-3. **Puerto explícito de estado de sincronización (`SyncStatusPort` en `shared/domain`):** expone un `Stream<SyncConnectionState>` con valores puros de dominio (`connected`, `reconnecting`, `offline`) para que la UI muestre el estado real de conectividad sin acoplarse a `supabase_flutter`.
+3. **Puerto explícito de estado de sincronización (`SyncStatusPort` en `shared/application/ports/`):** expone un `Stream<SyncConnectionState>` con valores puros (`connected`, `reconnecting`, `offline`) para que la UI muestre el estado real de conectividad sin acoplarse a `supabase_flutter`.
 
 ### 3.2. Protocolo de suscripción y recomposición en Slice 0
 
@@ -162,7 +162,7 @@ flowchart LR
     subgraph Inmutable["Intacto entre Slice 0 y Slice 2"]
         UI["Presentación (4 Vistas)"]
         APP["Aplicación (Casos de Uso)"]
-        PORTS["Puertos Domain (Streams + Comandos por intención + UUIDs)"]
+        PORTS["Puertos Application (application/ports/: Streams + Comandos por intención + UUIDs)"]
         UI --> APP --> PORTS
     end
 
@@ -222,7 +222,7 @@ flowchart LR
 
 El cumplimiento de este ADR se comprobará en `docs/slice-0/tech-spec.md` (`T0.11`), en las tareas de infraestructura (`T1.2`, `T2.2`, `T3.2`) y en la validación E2E en dos móviles (`T1.5`, `T2.5`, `T3.5`):
 
-1. **Ausencia de escrituras tipo *blob* en puertos y adaptadores:** revisión de contratos en `domain` e implementaciones en `infrastructure` confirmando que `CU-05`, `CU-07`, `CU-08` y `CU-10` mutan filas individuales por `UUID`, y `CU-02`/`CU-03`, `CU-04`, `CU-06.5` y `CU-09.2` invocan sus respectivas funciones RPC transaccionales.
+1. **Ausencia de escrituras tipo *blob* en puertos y adaptadores:** revisión de contratos en `application/ports/` e implementaciones en `infrastructure` confirmando que `CU-05`, `CU-07`, `CU-08` y `CU-10` mutan filas individuales por `UUID`, y `CU-02`/`CU-03`, `CU-04`, `CU-06.5` y `CU-09.2` invocan sus respectivas funciones RPC transaccionales.
 2. **Prueba automatizada y manual de concurrencia y borrados Realtime con RLS (`CU-08.2`, `CU-04.2`, `CU-05.1`, `CU-07.3`):** disparar en paralelo dos tachados sobre ítems distintos, dos asignaciones sobre el mismo hueco y borrados individuales bajo políticas RLS activas verifica que tanto escrituras como eventos `DELETE` (`REPLICA IDENTITY FULL`) persisten y se propagan a los `Stream<T>` de ambos clientes en pocos segundos sin pérdida.
 3. **Verificación de degradación honesta sin red (`T3.2`, `T3.3`, `T3.5`):** con modo avión activado en uno de los teléfonos Android, la UI muestra el estado `offline` de `SyncStatusPort`, cualquier intento de mutación falla explícitamente sin alterar como confirmado el estado previo, y al desactivar el modo avión el canal reconecta y reconcilia automáticamente los cambios realizados entretanto desde el segundo teléfono.
 4. **Cero dependencias adelantadas del Slice 2:** `pubspec.yaml` en el Slice 0 no incluye `drift`, `powersync` ni motores SQLite locales.
