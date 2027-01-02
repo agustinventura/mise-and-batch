@@ -72,7 +72,7 @@ Los archivos y estados de cada ADR se centralizan en [docs/adrs/README.md](../ad
 | :---: | --- | --- | --- | --- | --- |
 | [x] | **T4.1** | **Ajustes de legibilidad y ergonomía táctil móvil** | Paralelizable *(Carril A)* | T3.5 | Pulido puntual para uso con una sola mano en los 2 teléfonos reales (áreas táctiles, contraste, claridad de botones). |
 | [x] | **T4.2** | **Crear el *Friction Log* manual** (`friction-log.md`) | Paralelizable *(adelantable a Fase 3)* | — | Plantilla ligera accesible desde el móvil para anotar roces en caliente (alta de recetas, duplicados tipo "Tomate"/"tomates", cobertura, ergonomía). |
-| [ ] | **T4.3** | **Carga inicial de recetas habituales del hogar** | Secuencial *(tras T4.2)* | T3.5, T4.2 | Introducir el repertorio habitual de casa desde la propia app registrando las primeras fricciones reales. |
+| [x] | **T4.3** | **Carga inicial de recetas habituales del hogar** | Secuencial *(tras T4.2)* | T3.5, T4.2 | Introducir el repertorio habitual de casa desde la propia app registrando las primeras fricciones reales. |
 | [ ] | **T4.4** | **Simulacro E2E completo y firma del *Definition of Done*** | Secuencial | T4.1, T4.3 | Ejecutar un ciclo simulado íntegro (receta → menú → lista con libres → ajuste de despensa → tachado en 2 móviles → nuevo menú con limpieza de comprados) sin tocar la BD a mano y confirmar todos los puntos del DoD. |
 
 ## Fase 5: Hito 0.5 — Validación en Casa (*Dogfooding*) y *Stage Gate*
