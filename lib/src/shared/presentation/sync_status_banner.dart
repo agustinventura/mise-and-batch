@@ -42,14 +42,15 @@ class SyncStatusBanner extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                Icon(icon, size: 18, color: foregroundColor),
+                Icon(icon, size: 20, color: foregroundColor),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     text,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: foregroundColor),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: foregroundColor,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],

@@ -117,38 +117,41 @@ class _ProfileSelectScreenState extends ConsumerState<ProfileSelectScreen> {
                 );
               },
               data: (household) {
-                return ListView(
-                  padding: const EdgeInsets.all(20),
-                  children: [
-                    Text(
-                      '¿Quién está usando este teléfono?',
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Elige tu perfil del hogar para empezar.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                return SafeArea(
+                  top: false,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                    children: [
+                      Text(
+                        '¿Quién está usando este teléfono?',
+                        style: theme.textTheme.headlineSmall,
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    for (var i = 0; i < household.members.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 12),
-                      _ProfileCard(
-                        key: ValueKey(
-                          'profile-card-${household.members[i].id.value}',
+                      const SizedBox(height: 8),
+                      Text(
+                        'Elige tu perfil del hogar para empezar.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        member: household.members[i],
-                        isSaving: _savingMemberId == household.members[i].id,
-                        enabled: _savingMemberId == null,
-                        onTap: () {
-                          unawaited(
-                            _handleSelectMember(household.members[i].id),
-                          );
-                        },
                       ),
+                      const SizedBox(height: 24),
+                      for (var i = 0; i < household.members.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 12),
+                        _ProfileCard(
+                          key: ValueKey(
+                            'profile-card-${household.members[i].id.value}',
+                          ),
+                          member: household.members[i],
+                          isSaving: _savingMemberId == household.members[i].id,
+                          enabled: _savingMemberId == null,
+                          onTap: () {
+                            unawaited(
+                              _handleSelectMember(household.members[i].id),
+                            );
+                          },
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 );
               },
             ),

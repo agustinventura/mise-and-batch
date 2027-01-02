@@ -47,6 +47,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                 child: const Text('Cancelar'),
               ),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                  foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+                ),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
                 child: const Text('Eliminar'),
               ),
@@ -194,7 +198,7 @@ class _RecipeDetailContent extends StatelessWidget {
             : recipe.instructions.trim();
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         Text(recipe.title, style: textTheme.headlineSmall),
         const SizedBox(height: 12),
@@ -270,7 +274,8 @@ class _RecipeDetailContent extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           instructionsText,
-          style: textTheme.bodyMedium?.copyWith(
+          style: textTheme.bodyLarge?.copyWith(
+            height: 1.45,
             color:
                 recipe.instructions.trim().isEmpty
                     ? colorScheme.onSurfaceVariant
@@ -278,31 +283,37 @@ class _RecipeDetailContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 32),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: (isDeleting || isRecipeInUse) ? null : onEdit,
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Editar'),
+        SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: (isDeleting || isRecipeInUse) ? null : onEdit,
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Editar'),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: (isDeleting || isRecipeInUse) ? null : onDelete,
-                icon:
-                    isDeleting
-                        ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                        : const Icon(Icons.delete_outline),
-                label: const Text('Eliminar'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.error,
+                  ),
+                  onPressed: (isDeleting || isRecipeInUse) ? null : onDelete,
+                  icon:
+                      isDeleting
+                          ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : const Icon(Icons.delete_outline),
+                  label: const Text('Eliminar'),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

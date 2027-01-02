@@ -48,10 +48,11 @@ class MealSlotCard extends StatelessWidget {
                     slotLabel,
                     style: textTheme.titleSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                IconButton(
+                IconButton.filledTonal(
                   key: ValueKey(
                     'add_dish_${slot.dayOfWeek.isoNumber}_${slot.slotType.dbCode}',
                   ),
@@ -148,14 +149,15 @@ class _DishAssignmentRow extends StatelessWidget {
                       ),
                       child: Text(
                         multiplierLabel(assignment.multiplier),
-                        style: textTheme.labelSmall?.copyWith(
+                        style: textTheme.labelMedium?.copyWith(
                           color: colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                     Text(
                       membersLabel,
-                      style: textTheme.bodySmall?.copyWith(
+                      style: textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),

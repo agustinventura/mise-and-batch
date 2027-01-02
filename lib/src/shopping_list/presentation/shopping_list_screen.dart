@@ -280,7 +280,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     final purchased = list.purchasedItems;
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.only(bottom: 32),
       children: [
         _SectionHeader(
           key: const ValueKey('pending_section_header'),
@@ -297,41 +298,52 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
             ),
           )
         else
-          for (final item in pending)
+          for (var i = 0; i < pending.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 56, endIndent: 16),
             _ShoppingListItemTile(
-              key: ValueKey('shopping_item_${item.id.value}'),
-              item: item,
-              isToggling: _togglingItemIds.contains(item.id),
-              isDeleting: _deletingItemIds.contains(item.id),
-              onToggle: () => unawaited(_toggleItem(item)),
+              key: ValueKey('shopping_item_${pending[i].id.value}'),
+              item: pending[i],
+              isToggling: _togglingItemIds.contains(pending[i].id),
+              isDeleting: _deletingItemIds.contains(pending[i].id),
+              onToggle: () => unawaited(_toggleItem(pending[i])),
               onAdjust:
-                  item is MenuShoppingItem && item.canAdjustQuantity
-                      ? () => unawaited(_openAdjustSheet(item))
+                  pending[i] is MenuShoppingItem &&
+                          (pending[i] as MenuShoppingItem).canAdjustQuantity
+                      ? () => unawaited(
+                        _openAdjustSheet(pending[i] as MenuShoppingItem),
+                      )
                       : null,
               onDelete:
-                  item is FreeShoppingItem
-                      ? () => unawaited(_deleteFreeItem(item))
+                  pending[i] is FreeShoppingItem
+                      ? () => unawaited(
+                        _deleteFreeItem(pending[i] as FreeShoppingItem),
+                      )
                       : null,
             ),
+          ],
         if (purchased.isNotEmpty) ...[
           const Divider(height: 24),
           _SectionHeader(
             key: const ValueKey('purchased_section_header'),
             label: 'Comprados (${purchased.length})',
           ),
-          for (final item in purchased)
+          for (var i = 0; i < purchased.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 56, endIndent: 16),
             _ShoppingListItemTile(
-              key: ValueKey('shopping_item_${item.id.value}'),
-              item: item,
-              isToggling: _togglingItemIds.contains(item.id),
-              isDeleting: _deletingItemIds.contains(item.id),
-              onToggle: () => unawaited(_toggleItem(item)),
+              key: ValueKey('shopping_item_${purchased[i].id.value}'),
+              item: purchased[i],
+              isToggling: _togglingItemIds.contains(purchased[i].id),
+              isDeleting: _deletingItemIds.contains(purchased[i].id),
+              onToggle: () => unawaited(_toggleItem(purchased[i])),
               onAdjust: null,
               onDelete:
-                  item is FreeShoppingItem
-                      ? () => unawaited(_deleteFreeItem(item))
+                  purchased[i] is FreeShoppingItem
+                      ? () => unawaited(
+                        _deleteFreeItem(purchased[i] as FreeShoppingItem),
+                      )
                       : null,
             ),
+          ],
         ],
       ],
     );
@@ -365,6 +377,7 @@ class _FreeItemInputBar extends StatelessWidget {
               key: const ValueKey('free_item_input'),
               controller: controller,
               enabled: !isSubmitting,
+              textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.done,
               onChanged: onChanged,
               onSubmitted: (_) => onSubmit(),
@@ -380,18 +393,21 @@ class _FreeItemInputBar extends StatelessWidget {
           SizedBox(
             width: 48,
             height: 48,
-            child: FilledButton(
-              key: const ValueKey('add_free_item_button'),
-              style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-              onPressed: isSubmitting ? null : onSubmit,
-              child:
-                  isSubmitting
-                      ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                      : const Icon(Icons.add),
+            child: Tooltip(
+              message: 'Añadir producto libre',
+              child: FilledButton(
+                key: const ValueKey('add_free_item_button'),
+                style: FilledButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: isSubmitting ? null : onSubmit,
+                child:
+                    isSubmitting
+                        ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                        : const Icon(Icons.add),
+              ),
             ),
           ),
         ],
@@ -453,7 +469,7 @@ class _ShoppingListItemTile extends StatelessWidget {
     return InkWell(
       onTap: isToggling || isDeleting ? null : onToggle,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: Row(
@@ -484,6 +500,8 @@ class _ShoppingListItemTile extends StatelessWidget {
                     Text(
                       item.displayName,
                       style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight:
+                            isPurchased ? FontWeight.normal : FontWeight.w500,
                         decoration:
                             isPurchased ? TextDecoration.lineThrough : null,
                         color: isPurchased ? mutedColor : null,
@@ -491,10 +509,15 @@ class _ShoppingListItemTile extends StatelessWidget {
                     ),
                     Text(
                       subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight:
+                            isPurchased ? FontWeight.normal : FontWeight.w500,
                         decoration:
                             isPurchased ? TextDecoration.lineThrough : null,
-                        color: mutedColor,
+                        color:
+                            !isPurchased && item is MenuShoppingItem
+                                ? theme.colorScheme.primary
+                                : mutedColor,
                       ),
                     ),
                   ],

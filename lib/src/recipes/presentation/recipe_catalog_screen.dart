@@ -87,6 +87,7 @@ class RecipeCatalogScreen extends ConsumerWidget {
                                 },
                               )
                               : ListView.separated(
+                                padding: const EdgeInsets.only(bottom: 88),
                                 itemCount: filteredRecipes.length,
                                 separatorBuilder:
                                     (_, _) => const Divider(height: 1),
@@ -102,7 +103,19 @@ class RecipeCatalogScreen extends ConsumerWidget {
                                   );
                                   return ListTile(
                                     key: ValueKey(recipe.id.value),
-                                    title: Text(recipe.title),
+                                    minTileHeight: 60,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 4,
+                                    ),
+                                    title: Text(
+                                      recipe.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                     subtitle: Text(
                                       '$mealSlotsLabel · $countLabel',
                                     ),

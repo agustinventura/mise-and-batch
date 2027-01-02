@@ -19,6 +19,7 @@ Future<void> showAdjustQuantityBottomSheet({
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    showDragHandle: true,
     builder:
         (sheetContext) => AdjustQuantityBottomSheet(
           item: item,
@@ -130,109 +131,114 @@ class _AdjustQuantityBottomSheetState
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Ajustar cantidad', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            widget.item.displayName,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const ValueKey('adjust_quantity_field'),
-            controller: _controller,
-            enabled: !_isSaving,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => unawaited(_submit()),
-            decoration: InputDecoration(
-              labelText: 'Cantidad necesaria',
-              errorText: _inlineError,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (hasUnitChoice)
-            SegmentedButton<CanonicalUnit>(
-              key: const ValueKey('adjust_unit_selector'),
-              segments: [
-                for (final unit in compatibleUnits)
-                  ButtonSegment<CanonicalUnit>(
-                    value: unit,
-                    label: Text(shoppingUnitShortLabel(unit)),
-                  ),
-              ],
-              selected: {_selectedUnit},
-              onSelectionChanged:
-                  _isSaving
-                      ? null
-                      : (selection) {
-                        setState(() {
-                          _selectedUnit = selection.first;
-                        });
-                      },
-            )
-          else
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Unidad',
-                border: OutlineInputBorder(),
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottomInset),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Ajustar cantidad', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              widget.item.displayName,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              child: Text(
-                shoppingUnitLongLabel(
-                  widget.item.unit,
-                  quantity: widget.item.quantity,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const ValueKey('adjust_quantity_field'),
+              controller: _controller,
+              enabled: !_isSaving,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => unawaited(_submit()),
+              decoration: InputDecoration(
+                labelText: 'Cantidad necesaria',
+                errorText: _inlineError,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (hasUnitChoice)
+              SegmentedButton<CanonicalUnit>(
+                key: const ValueKey('adjust_unit_selector'),
+                segments: [
+                  for (final unit in compatibleUnits)
+                    ButtonSegment<CanonicalUnit>(
+                      value: unit,
+                      label: Text(shoppingUnitShortLabel(unit)),
+                    ),
+                ],
+                selected: {_selectedUnit},
+                onSelectionChanged:
+                    _isSaving
+                        ? null
+                        : (selection) {
+                          setState(() {
+                            _selectedUnit = selection.first;
+                          });
+                        },
+              )
+            else
+              InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Unidad',
+                  border: OutlineInputBorder(),
+                ),
+                child: Text(
+                  shoppingUnitLongLabel(
+                    widget.item.unit,
+                    quantity: widget.item.quantity,
+                  ),
                 ),
               ),
-            ),
-          if (_infraError != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.errorContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _infraError!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onErrorContainer,
+            if (_infraError != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _infraError!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
                       ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: _isSaving ? null : () => unawaited(_submit()),
-                    child: const Text('Reintentar'),
-                  ),
-                ],
+                    TextButton(
+                      onPressed: _isSaving ? null : () => unawaited(_submit()),
+                      child: const Text('Reintentar'),
+                    ),
+                  ],
+                ),
               ),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              key: const ValueKey('save_quantity_adjustment_button'),
+              onPressed: _isSaving ? null : () => unawaited(_submit()),
+              child:
+                  _isSaving
+                      ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : const Text('Guardar'),
             ),
           ],
-          const SizedBox(height: 20),
-          FilledButton(
-            key: const ValueKey('save_quantity_adjustment_button'),
-            onPressed: _isSaving ? null : () => unawaited(_submit()),
-            child:
-                _isSaving
-                    ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                    : const Text('Guardar'),
-          ),
-        ],
+        ),
       ),
     );
   }

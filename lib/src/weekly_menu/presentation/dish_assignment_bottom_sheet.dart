@@ -258,190 +258,203 @@ class _DishAssignmentBottomSheetState
     final canSubmit =
         !_isSubmitting && _selectedRecipeId != null && !hasEmptyMembers;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _PickerFilterBar(
-            totalCount: recipes.length,
-            countsBySlot: countsBySlot,
-            selectedFilter: selectedFilter,
-            enabled: !_isSubmitting,
-            onFilterSelected: (slot) {
-              setState(() {
-                _selectedFilter = slot;
-                _submitError = null;
-                _isRetryableError = false;
-              });
-            },
-          ),
-          const Divider(height: 1),
-          if (filteredRecipes.isEmpty)
-            _FilteredEmptyView(
-              slot: selectedFilter!,
-              enabled: !_isSubmitting,
-              onShowAll: () {
-                setState(() {
-                  _selectedFilter = null;
-                });
-              },
-            )
-          else
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < filteredRecipes.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _PickerRecipeTile(
-                    recipe: filteredRecipes[i],
-                    selected: _selectedRecipeId == filteredRecipes[i].id,
-                    enabled: !_isSubmitting,
-                    onTap: () {
-                      setState(() {
-                        _selectedRecipeId = filteredRecipes[i].id;
-                        _submitError = null;
-                        _isRetryableError = false;
-                      });
-                    },
-                  ),
-                ],
-              ],
-            ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Raciones', style: textTheme.titleSmall),
-                const SizedBox(height: 8),
-                SegmentedButton<Multiplier>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment<Multiplier>(
-                      value: Multiplier.half,
-                      label: Text('0,5x'),
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PickerFilterBar(
+          totalCount: recipes.length,
+          countsBySlot: countsBySlot,
+          selectedFilter: selectedFilter,
+          enabled: !_isSubmitting,
+          onFilterSelected: (slot) {
+            setState(() {
+              _selectedFilter = slot;
+              _submitError = null;
+              _isRetryableError = false;
+            });
+          },
+        ),
+        const Divider(height: 1),
+        Flexible(
+          child:
+              filteredRecipes.isEmpty
+                  ? SingleChildScrollView(
+                    child: _FilteredEmptyView(
+                      slot: selectedFilter!,
+                      enabled: !_isSubmitting,
+                      onShowAll: () {
+                        setState(() {
+                          _selectedFilter = null;
+                        });
+                      },
                     ),
-                    ButtonSegment<Multiplier>(
-                      value: Multiplier.single,
-                      label: Text('1x'),
-                    ),
-                    ButtonSegment<Multiplier>(
-                      value: Multiplier.doubleBatch,
-                      label: Text('2x'),
-                    ),
-                  ],
-                  selected: {_selectedMultiplier},
-                  onSelectionChanged:
-                      _isSubmitting
-                          ? null
-                          : (selection) {
-                            if (selection.isNotEmpty) {
-                              setState(() {
-                                _selectedMultiplier = selection.first;
-                                _submitError = null;
-                                _isRetryableError = false;
-                              });
-                            }
+                  )
+                  : ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: filteredRecipes.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder:
+                        (context, index) => _PickerRecipeTile(
+                          recipe: filteredRecipes[index],
+                          selected:
+                              _selectedRecipeId == filteredRecipes[index].id,
+                          enabled: !_isSubmitting,
+                          onTap: () {
+                            setState(() {
+                              _selectedRecipeId = filteredRecipes[index].id;
+                              _submitError = null;
+                              _isRetryableError = false;
+                            });
                           },
-                ),
-                const SizedBox(height: 16),
-                Text('Para quién', style: textTheme.titleSmall),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                        ),
+                  ),
+        ),
+        const Divider(height: 1),
+        Material(
+          color: colorScheme.surface,
+          child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight * 0.52),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset + 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final member in household.members)
-                      FilterChip(
-                        key: ValueKey('picker_member_${member.id.value}'),
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        label: Text(member.displayName),
-                        selected: _selectedMemberIds.contains(member.id),
-                        onSelected:
-                            _isSubmitting
-                                ? null
-                                : (selected) {
+                    Text('Raciones', style: textTheme.titleSmall),
+                    const SizedBox(height: 8),
+                    SegmentedButton<Multiplier>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment<Multiplier>(
+                          value: Multiplier.half,
+                          label: Text('0,5x'),
+                        ),
+                        ButtonSegment<Multiplier>(
+                          value: Multiplier.single,
+                          label: Text('1x'),
+                        ),
+                        ButtonSegment<Multiplier>(
+                          value: Multiplier.doubleBatch,
+                          label: Text('2x'),
+                        ),
+                      ],
+                      selected: {_selectedMultiplier},
+                      onSelectionChanged:
+                          _isSubmitting
+                              ? null
+                              : (selection) {
+                                if (selection.isNotEmpty) {
                                   setState(() {
-                                    if (selected) {
-                                      _selectedMemberIds.add(member.id);
-                                    } else {
-                                      _selectedMemberIds.remove(member.id);
-                                    }
+                                    _selectedMultiplier = selection.first;
                                     _submitError = null;
                                     _isRetryableError = false;
                                   });
-                                },
-                      ),
-                  ],
-                ),
-                if (hasEmptyMembers) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    formatWeeklyMenuDomainFailureMessage(
-                      const EmptyAssignedMembers(),
+                                }
+                              },
                     ),
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.error,
-                    ),
-                  ),
-                ],
-                if (_submitError != null) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 16),
+                    Text('Para quién', style: textTheme.titleSmall),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Text(
-                          _submitError!,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onErrorContainer,
+                        for (final member in household.members)
+                          FilterChip(
+                            key: ValueKey('picker_member_${member.id.value}'),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            label: Text(member.displayName),
+                            selected: _selectedMemberIds.contains(member.id),
+                            onSelected:
+                                _isSubmitting
+                                    ? null
+                                    : (selected) {
+                                      setState(() {
+                                        if (selected) {
+                                          _selectedMemberIds.add(member.id);
+                                        } else {
+                                          _selectedMemberIds.remove(member.id);
+                                        }
+                                        _submitError = null;
+                                        _isRetryableError = false;
+                                      });
+                                    },
                           ),
-                        ),
-                        if (_isRetryableError) ...[
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed:
-                                  _isSubmitting
-                                      ? null
-                                      : () => unawaited(_handleSubmit()),
-                              child: const Text('Reintentar'),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed:
-                      canSubmit ? () => unawaited(_handleSubmit()) : null,
-                  child:
-                      _isSubmitting
-                          ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                          : const Text('Añadir al hueco'),
+                    if (hasEmptyMembers) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        formatWeeklyMenuDomainFailureMessage(
+                          const EmptyAssignedMembers(),
+                        ),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.error,
+                        ),
+                      ),
+                    ],
+                    if (_submitError != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _submitError!,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onErrorContainer,
+                              ),
+                            ),
+                            if (_isRetryableError) ...[
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed:
+                                      _isSubmitting
+                                          ? null
+                                          : () => unawaited(_handleSubmit()),
+                                  child: const Text('Reintentar'),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed:
+                          canSubmit ? () => unawaited(_handleSubmit()) : null,
+                      child:
+                          _isSubmitting
+                              ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                              : const Text('Añadir al hueco'),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

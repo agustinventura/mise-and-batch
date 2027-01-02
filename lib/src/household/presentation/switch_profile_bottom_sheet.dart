@@ -40,7 +40,11 @@ class ActiveProfileChip extends ConsumerWidget {
             unawaited(showSwitchProfileBottomSheet(context));
           },
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            constraints: const BoxConstraints(
+              minWidth: 48,
+              minHeight: 48,
+              maxWidth: 160,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: DecoratedBox(

@@ -260,12 +260,14 @@ class _RecipeFormContentState extends ConsumerState<_RecipeFormContent> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         TextField(
           key: const ValueKey('recipe_title_field'),
           controller: _titleController,
           textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.next,
           decoration: InputDecoration(
             labelText: 'Título de la receta',
             errorText: draft.titleError,
@@ -450,6 +452,7 @@ class _IngredientRowCard extends StatelessWidget {
                     key: ValueKey('${row.localRowId}_name'),
                     controller: nameController,
                     textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
                       labelText: 'Ingrediente',
                       errorText: row.nameError,
@@ -522,7 +525,10 @@ class _IngredientRowCard extends StatelessWidget {
                       for (final unit in CanonicalUnit.values)
                         DropdownMenuItem<CanonicalUnit>(
                           value: unit,
-                          child: Text(unitDisplayLabel(unit)),
+                          child: Text(
+                            unitDisplayLabel(unit),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                     ],
                     onChanged: onUnitChanged,

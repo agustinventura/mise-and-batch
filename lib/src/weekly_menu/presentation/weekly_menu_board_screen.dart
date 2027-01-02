@@ -399,6 +399,7 @@ class _DaySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -407,7 +408,13 @@ class _DaySection extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(dayOfWeekLabel(day), style: textTheme.titleLarge),
+            child: Text(
+              dayOfWeekLabel(day),
+              style: textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.primary,
+              ),
+            ),
           ),
           for (final slotType in MealSlotType.values)
             MealSlotCard(
@@ -448,7 +455,7 @@ class _CycleActionsBar extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
         ),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Row(
           children: [
             Expanded(
@@ -459,7 +466,11 @@ class _CycleActionsBar extends StatelessWidget {
                 ),
                 onPressed: isBusy ? null : onStartNewMenu,
                 icon: const Icon(Icons.restart_alt),
-                label: const Text('Nuevo menú'),
+                label: const Text(
+                  'Nuevo menú',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -480,6 +491,8 @@ class _CycleActionsBar extends StatelessWidget {
                         : const Icon(Icons.shopping_cart_checkout),
                 label: Text(
                   hasGeneratedMenuItems ? 'Regenerar lista' : 'Generar lista',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
