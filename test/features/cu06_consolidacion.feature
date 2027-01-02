@@ -63,22 +63,32 @@ Característica: Generación y regeneración de la lista de la compra consolidad
     Y la lista pendiente contiene el ítem de menú "Queso" con cantidad "2" y unidad "unidades"
     Y la lista contiene exactamente 2 ítems
 
-  Escenario: 6.5 Regeneración respetando comprados e ítems libres
-    Dado que en el catálogo existe la receta "Sofrito" con ingredientes:
-      | nombre  | unidad   | cantidad |
-      | Tomate  | kilos    | 1        |
-      | Cebolla | unidades | 2        |
+  Escenario: 6.5 Regeneración limpiando menú obsoletos y respetando comprados vigentes y libres
+    Dado que en el catálogo existe la receta "Ensalada" con ingredientes:
+      | nombre | unidad | cantidad |
+      | Tomate | kilos  | 1        |
+    Y que en el catálogo existe la receta "Sofrito" con ingredientes:
+      | nombre   | unidad   | cantidad |
+      | Cebolla  | unidades | 2        |
+      | Pimiento | unidades | 1        |
     Y que en el catálogo existe la receta "Salteado" con ingredientes:
       | nombre | unidad   | cantidad |
       | Ajo    | unidades | 3        |
+    Y se asigna "Ensalada" a "lunes" "cena" con multiplicador "1"
     Y se asigna "Sofrito" a "lunes" "almuerzo" con multiplicador "1"
     Y el usuario genera la lista de la compra
     Y el usuario marca el ítem "Tomate" como comprado
+    Y el usuario marca el ítem "Pimiento" como comprado
     Y el usuario añade el ítem libre "Papel higiénico"
+    Y el usuario añade el ítem libre "Jabón"
+    Y el usuario marca el ítem "Jabón" como comprado
     Cuando se retira "Sofrito" del hueco "lunes" "almuerzo"
     Y se asigna "Salteado" a "lunes" "almuerzo" con multiplicador "1"
     Y el usuario genera la lista de la compra
     Entonces la lista no contiene el ítem "Cebolla"
+    Y la lista no contiene el ítem "Pimiento"
+    Y la lista pendiente no contiene el ítem "Tomate"
     Y la lista pendiente contiene el ítem de menú "Ajo" con cantidad "3" y unidad "unidades"
     Y la lista comprada contiene el ítem de menú "Tomate" con cantidad "1" y unidad "kilos"
     Y la lista pendiente contiene el ítem libre "Papel higiénico"
+    Y la lista comprada contiene el ítem libre "Jabón"

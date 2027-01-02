@@ -107,58 +107,107 @@ void runShoppingListRepositoryContractTests({
     );
 
     test(
-      'replacePendingMenuItems sustituye solo pendientes de menú respetando comprados y libres',
+      'replacePendingMenuItems depura menú obsoletos (pendientes y comprados), conserva comprados vigentes sin duplicar y respeta libres (C3.1)',
       () async {
         final harness = await setUpHarness();
         addTearDown(harness.dispose);
 
-        final tomato = _menuItem(
+        final tomatoBought = _menuItem(
           id: '00000000-0000-4000-8000-000000000611',
           householdId: harness.householdId,
           name: 'Tomate',
           unit: CanonicalUnit.kilograms,
           rawQuantity: '1',
         );
-        final onion = _menuItem(
+        final onionPending = _menuItem(
           id: '00000000-0000-4000-8000-000000000612',
           householdId: harness.householdId,
           name: 'Cebolla',
           unit: CanonicalUnit.units,
           rawQuantity: '2',
         );
-        final salt = _menuItem(
+        final pepperBought = _menuItem(
           id: '00000000-0000-4000-8000-000000000613',
           householdId: harness.householdId,
-          name: 'Sal',
-          unit: CanonicalUnit.toTaste,
+          name: 'Pimiento',
+          unit: CanonicalUnit.units,
+          rawQuantity: '1',
         );
-        final free = _freeItem(
+        final cheeseGramsBought = _menuItem(
+          id: '00000000-0000-4000-8000-000000000618',
+          householdId: harness.householdId,
+          name: 'Queso',
+          unit: CanonicalUnit.grams,
+          rawQuantity: '200',
+        );
+        final freePending = _freeItem(
           id: '00000000-0000-4000-8000-000000000614',
           householdId: harness.householdId,
           name: 'Papel higiénico',
+        );
+        final freeBought = _freeItem(
+          id: '00000000-0000-4000-8000-000000000619',
+          householdId: harness.householdId,
+          name: 'Jabón',
         );
 
         expect(
           await harness.repository.replacePendingMenuItems(
             householdId: harness.householdId,
-            newPendingItems: [tomato, onion, salt],
+            newPendingItems: [
+              tomatoBought,
+              onionPending,
+              pepperBought,
+              cheeseGramsBought,
+            ],
           ),
           isA<Success<Unit, InfrastructureFailure>>(),
         );
         expect(
-          await harness.repository.addFreeItem(free),
+          await harness.repository.addFreeItem(freePending),
           isA<Success<FreeShoppingItem, InfrastructureFailure>>(),
         );
         expect(
-          await harness.repository.setItemPurchased(
-            householdId: harness.householdId,
-            itemId: tomato.id,
-            isPurchased: true,
-          ),
-          isA<Success<Unit, AppFailure<ShoppingListFailure>>>(),
+          await harness.repository.addFreeItem(freeBought),
+          isA<Success<FreeShoppingItem, InfrastructureFailure>>(),
         );
+        for (final id in [
+          tomatoBought.id,
+          pepperBought.id,
+          cheeseGramsBought.id,
+          freeBought.id,
+        ]) {
+          expect(
+            await harness.repository.setItemPurchased(
+              householdId: harness.householdId,
+              itemId: id,
+              isPurchased: true,
+            ),
+            isA<Success<Unit, AppFailure<ShoppingListFailure>>>(),
+          );
+        }
 
-        final garlic = _menuItem(
+        // Nuevo menú:
+        // - Tomate en misma familia (gramos vs kilos): comprado sigue sin duplicarse.
+        // - Pimiento ausente: comprado obsoleto debe desaparecer.
+        // - Cebolla ausente: pendiente obsoleto debe desaparecer.
+        // - Queso cambia de magnitud (unidades vs gramos): comprado en gramos desaparece y entra unidades pendiente.
+        // - Ajo nuevo: entra pendiente.
+        final tomatoNew = _menuItem(
+          id: '00000000-0000-4000-8000-000000000616',
+          householdId: harness.householdId,
+          name: ' tomate ',
+          unit: CanonicalUnit.grams,
+          rawQuantity: '500',
+        );
+        final cheeseUnitsNew = _menuItem(
+          id: '00000000-0000-4000-8000-000000000617',
+          householdId: harness.householdId,
+          name: 'Queso',
+          unit: CanonicalUnit.units,
+          rawQuantity: '2',
+        );
+        final garlicNew = _menuItem(
           id: '00000000-0000-4000-8000-000000000615',
           householdId: harness.householdId,
           name: 'Ajo',
@@ -169,7 +218,7 @@ void runShoppingListRepositoryContractTests({
         expect(
           await harness.repository.replacePendingMenuItems(
             householdId: harness.householdId,
-            newPendingItems: [garlic],
+            newPendingItems: [tomatoNew, cheeseUnitsNew, garlicNew],
           ),
           isA<Success<Unit, InfrastructureFailure>>(),
         );
@@ -178,15 +227,18 @@ void runShoppingListRepositoryContractTests({
             (await harness.repository.getShoppingList(harness.householdId)
                     as Success<ShoppingList, InfrastructureFailure>)
                 .value;
-        expect(afterRegen.purchasedItems.map((e) => e.id).toList(), [
-          tomato.id,
-        ]);
-        expect(afterRegen.pendingItems.map((e) => e.id).toList(), [
-          garlic.id,
-          free.id,
-        ]);
+        expect(afterRegen.purchasedItems.map((e) => e.id).toSet(), {
+          tomatoBought.id,
+          freeBought.id,
+        });
+        expect(afterRegen.pendingItems.map((e) => e.id).toSet(), {
+          garlicNew.id,
+          cheeseUnitsNew.id,
+          freePending.id,
+        });
 
-        // Reemplazo vacío mantiene comprados y libres
+        // Reemplazo vacío limpia todos los ítems de menú (pendientes y comprados)
+        // pero conserva ambos libres (pendiente y comprado).
         expect(
           await harness.repository.replacePendingMenuItems(
             householdId: harness.householdId,
@@ -199,9 +251,11 @@ void runShoppingListRepositoryContractTests({
                     as Success<ShoppingList, InfrastructureFailure>)
                 .value;
         expect(afterEmpty.purchasedItems.map((e) => e.id).toList(), [
-          tomato.id,
+          freeBought.id,
         ]);
-        expect(afterEmpty.pendingItems.map((e) => e.id).toList(), [free.id]);
+        expect(afterEmpty.pendingItems.map((e) => e.id).toList(), [
+          freePending.id,
+        ]);
       },
     );
 

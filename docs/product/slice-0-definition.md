@@ -102,9 +102,11 @@ Las siguientes reglas gobiernan el comportamiento del núcleo y deben mantenerse
 
 * Al regenerar sobre el menú activo:
 
-  * Se recalculan desde cero y se sustituyen únicamente los **ítems pendientes procedentes del menú** (sobrescribiendo también cualquier ajuste manual previo de cantidad sobre esos ítems pendientes, al no existir aún recálculo diferencial PH-5).
+  * Se recalculan desde cero y se sustituyen los **ítems pendientes procedentes del menú** (sobrescribiendo también cualquier ajuste manual previo de cantidad sobre esos ítems pendientes, al no existir aún recálculo diferencial PH-5).
 
-  * Los **ítems ya marcados como comprados** (sean de menú o manuales) se respetan intactos y no se borran ni se desmarcan.
+  * Se eliminan también los **ítems de menú ya marcados como comprados** cuya clave (`nombre normalizado + familia de unidad`) ya no esté presente en el menú activo (por ejemplo, al retirar el único plato que aportaba ese ingrediente o al cambiar a una magnitud incompatible).
+
+  * Los **ítems de menú ya marcados como comprados** cuya clave sí siga presente en el menú activo se conservan intactos en comprados y **no se duplican** en pendientes (sin recálculo diferencial de cantidades ni avisos de sobrante, diferidos a PH-5 en el Slice 2).
 
   * Los **ítems libres manuales** (pendientes o comprados) nunca se modifican ni se eliminan al regenerar.
 
@@ -206,7 +208,7 @@ Cada caso de uso describe una acción completa del usuario en lenguaje de negoci
 
 * **Escenario 6.4 — Convivencia de unidades incompatibles:** *Dado* un menú con "Queso — 200 gramos" en una receta y "Queso — 2 unidades" en otra, *cuando* se genera la lista, *entonces* la lista se genera sin error mostrando dos líneas separadas ("Queso — 200 gramos" y "Queso — 2 unidades").
 
-* **Escenario 6.5 — Regeneración respetando comprados e ítems libres:** *Dado* que la lista actual contiene el ítem de menú "Tomate — 1 kilo" ya marcado como comprado, el ítem de menú "Cebolla — 2 unidades" pendiente y el ítem libre "Papel higiénico" pendiente, *cuando* se cambia el menú quitando la receta de cebolla y añadiendo una con "Ajo — 3 unidades" y se pulsa regenerar lista, *entonces* "Cebolla" desaparece, aparece "Ajo — 3 unidades" pendiente, y tanto "Tomate" (comprado) como "Papel higiénico" (libre) permanecen intactos.
+* **Escenario 6.5 — Regeneración limpiando ítems de menú obsoletos (pendientes y comprados) y respetando comprados vigentes y libres:** *Dado* un menú con "Ensalada" ("Tomate — 1 kilo", ya marcado como comprado) y "Sofrito" ("Cebolla — 2 unidades" pendiente y "Pimiento — 1 unidad" ya marcado como comprado), más los ítems libres "Papel higiénico" (pendiente) y "Jabón" (comprado), *cuando* se retira "Sofrito" del menú, se añade "Salteado" ("Ajo — 3 unidades") y se pulsa regenerar lista, *entonces* tanto "Cebolla" (pendiente obsoleto) como "Pimiento" (comprado obsoleto) desaparecen, aparece "Ajo — 3 unidades" pendiente, "Tomate" (comprado aún presente en el menú) se conserva como comprado sin duplicarse en pendientes, y ambos ítems libres ("Papel higiénico" y "Jabón") permanecen intactos.
 
 ### CU-07: Añadir y gestionar ítems libres manuales (PH-6)
 

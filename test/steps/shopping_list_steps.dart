@@ -515,6 +515,17 @@ void registerShoppingListSteps(StepRegistry registry) {
         isFalse,
       );
     })
+    ..entonces(r'^la lista pendiente no contiene el ítem "([^"]+)"$', (
+      ctx,
+      match,
+      _,
+    ) async {
+      final list = await _getList(ctx);
+      expect(
+        list.pendingItems.any((item) => item.displayName == match.group(1)!),
+        isFalse,
+      );
+    })
     ..entonces(r'^la lista contiene exactamente (\d+) ítems?$', (
       ctx,
       match,

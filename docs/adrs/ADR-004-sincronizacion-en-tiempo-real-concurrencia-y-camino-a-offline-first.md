@@ -226,3 +226,11 @@ El cumplimiento de este ADR se comprobará en `docs/slice-0/tech-spec.md` (`T0.1
 2. **Prueba automatizada y manual de concurrencia y borrados Realtime con RLS (`CU-08.2`, `CU-04.2`, `CU-05.1`, `CU-07.3`):** disparar en paralelo dos tachados sobre ítems distintos, dos asignaciones sobre el mismo hueco y borrados individuales bajo políticas RLS activas verifica que tanto escrituras como eventos `DELETE` (`REPLICA IDENTITY FULL`) persisten y se propagan a los `Stream<T>` de ambos clientes en pocos segundos sin pérdida.
 3. **Verificación de degradación honesta sin red (`T3.2`, `T3.3`, `T3.5`):** con modo avión activado en uno de los teléfonos Android, la UI muestra el estado `offline` de `SyncStatusPort`, cualquier intento de mutación falla explícitamente sin alterar como confirmado el estado previo, y al desactivar el modo avión el canal reconecta y reconcilia automáticamente los cambios realizados entretanto desde el segundo teléfono.
 4. **Cero dependencias adelantadas del Slice 2:** `pubspec.yaml` en el Slice 0 no incluye `drift`, `powersync` ni motores SQLite locales.
+
+## Enmienda 2027-01-02 (C3.1)
+
+A raíz del cambio de alcance urgente **`C3.1`** (Variante B, [C3.1.md](../slice-0/tasks/C3.1.md)), `rpc('replace_pending_menu_items', ...)` pasa a evaluar de forma atómica el estado `is_purchased` vigente en servidor al regenerar la lista:
+
+- Si otro miembro acaba de marcar un ítem de menú como comprado **antes** de la regeneración y ese ingrediente **sigue en el menú**, PostgreSQL conserva la fila comprada y omite insertar una copia pendiente duplicada.
+- Si el plato que aportaba ese ingrediente ya fue **retirado del menú** (o cambió a una magnitud incompatible), la misma transacción ACID borra tanto pendientes como comprados obsoletos de `origin = 'menu'`, propagando los eventos `DELETE` por Realtime a todos los clientes gracias a `REPLICA IDENTITY FULL`.
+- Los ítems `origin = 'free'` nunca se eliminan ni alteran durante la regeneración.

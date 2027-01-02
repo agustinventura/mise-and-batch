@@ -77,10 +77,38 @@ final class FakeShoppingListRepository implements ShoppingListRepositoryPort {
       return Failure(failure);
     }
     final map = _itemsByHousehold.putIfAbsent(householdId.value, () => {});
+    final incomingKeys = <(String, Object)>{
+      for (final item in newPendingItems)
+        (item.displayName.trim().toLowerCase(), item.unit.family),
+    };
+
+    // 1. Eliminar todos los ítems pendientes de origen 'menu'
     map.removeWhere((_, item) => item is MenuShoppingItem && !item.isPurchased);
+
+    // 2. Depurar ítems comprados de origen 'menu' que ya no estén en el nuevo menú
+    map.removeWhere(
+      (_, item) =>
+          item is MenuShoppingItem &&
+          item.isPurchased &&
+          !incomingKeys.contains((
+            item.displayName.trim().toLowerCase(),
+            item.unit.family,
+          )),
+    );
+
+    // 3. Insertar nuevos ítems pendientes omitiendo claves ya presentes en comprados
+    final survivingPurchasedKeys = <(String, Object)>{
+      for (final item in map.values.whereType<MenuShoppingItem>())
+        if (item.isPurchased)
+          (item.displayName.trim().toLowerCase(), item.unit.family),
+    };
     for (final item in newPendingItems) {
-      map[item.id.value] = item;
+      final key = (item.displayName.trim().toLowerCase(), item.unit.family);
+      if (!survivingPurchasedKeys.contains(key)) {
+        map[item.id.value] = item;
+      }
     }
+
     _emit(householdId);
     return const Success(Unit.value);
   }

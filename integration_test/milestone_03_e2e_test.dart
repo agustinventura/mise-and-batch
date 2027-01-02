@@ -370,6 +370,28 @@ void main() {
       );
       await _pumpUntilFound(tester, find.text('Comprados (2)'));
 
+      // C3.1: retirar Arroz E2E M03 (cuyo Arroz ya está comprado y Sal pendiente)
+      // y regenerar lista: desaparecen Arroz (comprado obsoleto) y Sal (pendiente obsoleto),
+      // mientras el libre Papel higiénico (comprado) y Queso (vigente) permanecen.
+      await tester.tap(find.text('Menú'));
+      await _pumpUntilFound(tester, find.text('Arroz E2E M03'));
+      final removeRice = find.byTooltip('Retirar Arroz E2E M03');
+      await tester.ensureVisible(removeRice);
+      await tester.tap(removeRice);
+      await _pumpUntilGone(tester, find.text('Arroz E2E M03'));
+
+      await tester.tap(
+        find.byKey(const ValueKey('generate_shopping_list_button')),
+      );
+      await _pumpUntilFound(tester, find.text('Lista de la compra'));
+      await _pumpUntilFound(tester, find.text('Comprados (1)'));
+      expect(find.text('Pendientes (2)'), findsOneWidget);
+      expect(find.text('Papel higiénico'), findsOneWidget);
+      expect(find.text('Arroz'), findsNothing);
+      expect(find.text('Sal'), findsNothing);
+      expect(find.text('200 gramos'), findsOneWidget);
+      expect(find.text('2 unidades'), findsOneWidget);
+
       // CU-09.1: cancelar Nuevo menú no altera lista ni tablero
       await tester.tap(find.text('Menú'));
       await _pumpUntilFound(tester, find.text('Nuevo menú'));
@@ -380,7 +402,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('cancel_new_menu_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Arroz E2E M03'), findsOneWidget);
+      expect(find.text('Queso E2E M03'), findsOneWidget);
 
       // CU-09.2: confirmar Nuevo menú vacía tablero y limpia solo comprados
       await tester.tap(find.byKey(const ValueKey('start_new_menu_button')));
@@ -389,14 +411,14 @@ void main() {
         find.byKey(const ValueKey('confirm_new_menu_dialog')),
       );
       await tester.tap(find.byKey(const ValueKey('confirm_new_menu_button')));
-      await _pumpUntilGone(tester, find.text('Arroz E2E M03'));
+      await _pumpUntilGone(tester, find.text('Queso E2E M03'));
 
       await tester.tap(find.text('Lista'));
-      await _pumpUntilFound(tester, find.text('Pendientes (3)'));
-      expect(find.text('Comprados (2)'), findsNothing);
+      await _pumpUntilFound(tester, find.text('Pendientes (2)'));
+      expect(find.text('Comprados (1)'), findsNothing);
       expect(find.text('Papel higiénico'), findsNothing);
       expect(find.text('Arroz'), findsNothing);
-      expect(find.text('Sal'), findsOneWidget);
+      expect(find.text('Sal'), findsNothing);
       expect(find.text('200 gramos'), findsOneWidget);
       expect(find.text('2 unidades'), findsOneWidget);
     },

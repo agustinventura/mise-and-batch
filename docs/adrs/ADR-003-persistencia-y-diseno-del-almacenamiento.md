@@ -272,3 +272,14 @@ A raíz del cambio de alcance urgente **`C1.1`** ([C1.1.md](../slice-0/tasks/C1.
     `cardinality(meal_slots) BETWEEN 1 AND 4 AND meal_slots <@ ARRAY['desayuno', 'almuerzo', 'merienda', 'cena']::text[] AND array_position(meal_slots, NULL) IS NULL`.
   - Para compatibilidad al aplicar la migración sobre bases con datos previos, se añade con un `DEFAULT ARRAY['almuerzo']::text[]` transitorio seguido de `ALTER COLUMN meal_slots DROP DEFAULT`.
 - **Actualización de la RPC transaccional:** se reemplaza `public.save_recipe_with_ingredients` eliminando la firma anterior de 5 parámetros (`DROP FUNCTION`) para evitar sobrecarga ambigua en PostgREST y creando la nueva firma de 6 parámetros con `p_meal_slots text[]`, que valida, deduplica y normaliza el orden canónico (`desayuno`, `almuerzo`, `merienda`, `cena`), reaplicando `REVOKE ALL ... FROM PUBLIC, anon` y `GRANT EXECUTE ... TO authenticated`.
+
+## Enmienda 2027-01-02 (C3.1)
+
+A raíz del cambio de alcance urgente **`C3.1`** (Variante B, [C3.1.md](../slice-0/tasks/C3.1.md)), se actualiza el comportamiento de `public.replace_pending_menu_items(uuid, jsonb)` mediante una **migración SQL aditiva** (`supabase/migrations/20270102000001_c3_1_prune_obsolete_purchased_menu_items.sql`), sin reescribir la migración inicial:
+
+- **Decisión física:** se mantiene exactamente el esquema de **7 tablas**, así como el nombre, la firma `(uuid, jsonb)` y los permisos (`REVOKE ALL ... FROM PUBLIC, anon`, `GRANT EXECUTE ... TO authenticated`) de la RPC.
+- **Lógica transaccional actualizada:**
+  1. Elimina todos los ítems `origin = 'menu'` con `is_purchased = false`.
+  2. Elimina los ítems `origin = 'menu'` con `is_purchased = true` cuya clave `(lower(btrim(display_name)), familia_de_unidad)` no exista en `p_items`.
+  3. Inserta los nuevos ítems pendientes `origin = 'menu'` de `p_items` **excepto** aquellos cuya clave `(lower(btrim(display_name)), familia_de_unidad)` ya exista como `origin = 'menu' AND is_purchased = true`, evitando duplicados sin introducir recálculo diferencial de cantidades (`PH-5`, Slice 2).
+- **Ítems libres (`origin = 'free'`):** nunca se ven afectados (ni pendientes ni comprados).

@@ -741,7 +741,7 @@ abstract interface class DiagnosticLogger {
   }
   ```
 - **Casos de uso (`application/`):**
-  - `GenerateShoppingListUseCase` (`CU-06`): lee `ActiveWeeklyMenu` y `List<Recipe>`, ejecuta `ConsolidationEngine.consolidate(...)`, construye `MenuShoppingItem` con `IdGeneratorPort` y llama a `replacePendingMenuItems` (sobrescribe solo pendientes de menú, respetando comprados y libres).
+  - `GenerateShoppingListUseCase` (`CU-06`): lee `ActiveWeeklyMenu` y `List<Recipe>`, ejecuta `ConsolidationEngine.consolidate(...)`, construye `MenuShoppingItem` con `IdGeneratorPort` y llama a `replacePendingMenuItems` (sustituye pendientes de menú, depura comprados de menú ausentes en el nuevo menú por `(nombre normalizado, familia)`, conserva comprados de menú aún presentes sin duplicarlos y nunca toca libres).
   - `AddFreeShoppingItemUseCase` (`CU-07.1`, `CU-07.2`): valida `rawText.trim().isNotEmpty` (si no, `EmptyFreeItemText`), crea `FreeShoppingItem` y llama a `addFreeItem`.
   - `DeleteFreeShoppingItemUseCase` (`CU-07.3`): verifica que el ítem exista y sea `FreeShoppingItem` (si es de menú, devuelve `CannotDeleteMenuItemAsFree`) y llama a `deleteFreeItem`.
   - `ToggleShoppingItemPurchasedUseCase` (`CU-08`): llama a `setItemPurchased` con el nuevo estado booleano sobre la fila concreta por `ShoppingItemId`.
@@ -1174,6 +1174,15 @@ TO authenticated;
 - Añade `CONSTRAINT chk_recipes_meal_slots CHECK (cardinality(meal_slots) BETWEEN 1 AND 4 AND meal_slots <@ ARRAY['desayuno', 'almuerzo', 'merienda', 'cena']::text[] AND array_position(meal_slots, NULL) IS NULL)`.
 - Elimina la firma anterior de 5 parámetros de `public.save_recipe_with_ingredients` (`DROP FUNCTION`) y la reemplaza por la firma de 6 parámetros añadiendo `p_meal_slots text[]` (valida `INVALID_RECIPE_MEAL_SLOTS` con `SQLSTATE 22023`, deduplica y ordena canónicamente), reaplicando `REVOKE ALL ... FROM PUBLIC, anon` y `GRANT EXECUTE ... TO authenticated`.
 
+#### Migración aditiva `C3.1` (`supabase/migrations/20270102000001_c3_1_prune_obsolete_purchased_menu_items.sql`)
+
+- Conserva nombre, firma `(uuid, jsonb)`, permisos y esquema de 7 tablas de `public.replace_pending_menu_items`.
+- Dentro de la misma transacción ACID (`SECURITY INVOKER`):
+  1. Borra los ítems `origin = 'menu' AND is_purchased = false`.
+  2. Borra los ítems `origin = 'menu' AND is_purchased = true` cuya clave `(lower(btrim(display_name)), familia_de_unidad)` no exista en `p_items`.
+  3. Inserta los ítems de `p_items` omitiendo aquellos cuya clave `(lower(btrim(display_name)), familia_de_unidad)` ya exista como `origin = 'menu' AND is_purchased = true`.
+- Reaplica `REVOKE ALL ... FROM PUBLIC, anon` y `GRANT EXECUTE ... TO authenticated`.
+
 ### 4.2. Seed determinista local (`supabase/seed.sql`)
 
 Ejecutado automáticamente por `supabase db reset` en local y CI ([ADR-008](../adrs/ADR-008-entorno-local-datos-iniciales-y-distribucion-a-dispositivos.md)), inicializa con UUIDs fijos deterministas:
@@ -1403,7 +1412,7 @@ Cumpliendo [ADR-007](../adrs/ADR-007-estrategia-de-pruebas-bdd-tdd-y-guardrails-
 | `CU-06.2` | `cu06_consolidacion.feature` | `@hito-0.3 @CU-06` | Umbral `< 1000 ml` y decimales limpios `0,5x` (`0,5 unidades`) | N1 BDD + TDD |
 | `CU-06.3` | `cu06_consolidacion.feature` | `@hito-0.3 @CU-06` | Consolidación de `"al gusto"` en una línea sin aritmética | N1 BDD + TDD |
 | `CU-06.4` | `cu06_consolidacion.feature` | `@hito-0.3 @CU-06` | Convivencia separada de magnitudes incompatibles sin error | N1 BDD + TDD |
-| `CU-06.5` | `cu06_consolidacion.feature` | `@hito-0.3 @CU-06` | `GenerateShoppingListUseCase` respetando comprados y libres | N1 BDD, N3 RPC ACID, N4 E2E |
+| `CU-06.5` | `cu06_consolidacion.feature` | `@hito-0.3 @CU-06` | `GenerateShoppingListUseCase` limpiando menú obsoletos (pendientes y comprados) y respetando comprados vigentes (sin duplicar) y libres (`C3.1`) | N1 BDD, N3 RPC ACID, N4 E2E |
 | `CU-07.1` | `cu07_items_libres.feature` | `@hito-0.3 @CU-07` | `AddFreeShoppingItemUseCase` (texto plano, sin unidad) | N1 BDD, N2 Widget, N3 CHECK, N4 E2E |
 | `CU-07.2` | `cu07_items_libres.feature` | `@hito-0.3 @CU-07` | No fusión de ítem libre con ingrediente de menú homónimo | N1 BDD, N3 SQL |
 | `CU-07.3` | `cu07_items_libres.feature` | `@hito-0.3 @CU-07` | `DeleteFreeShoppingItemUseCase` | N1 BDD, N2 Widget, N3 Realtime DELETE, N4 E2E |
