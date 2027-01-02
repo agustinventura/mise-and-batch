@@ -13,7 +13,7 @@ import 'package:mise_and_batch/src/recipes/presentation/recipe_detail_screen.dar
 import 'package:mise_and_batch/src/recipes/presentation/recipe_form_screen.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/presentation/failure_message_formatter.dart';
-import 'package:mise_and_batch/src/shared/presentation/sync_status_banner.dart';
+import 'package:mise_and_batch/src/shopping_list/presentation/shopping_list_screen.dart';
 import 'package:mise_and_batch/src/weekly_menu/presentation/weekly_menu_board_screen.dart';
 
 const String kHomeRoute = '/menu';
@@ -82,6 +82,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     (context, state) => WeeklyMenuBoardScreen(
                       appBarActions: const [ActiveProfileChip()],
                       onGoToRecipes: () => context.go('/recipes'),
+                      onShoppingListGenerated:
+                          () => context.go('/shopping-list'),
                     ),
               ),
             ],
@@ -91,13 +93,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/shopping-list',
                 builder:
-                    (context, state) => _MilestonePlaceholderScreen(
-                      title: 'Lista de la compra',
-                      icon: Icons.shopping_cart_outlined,
-                      heading: 'Lista única (Hito 0.3)',
-                      description:
-                          'La consolidación y lista compartida llegarán en el Hito 0.3.',
-                      onGoToRecipes: () => context.go('/recipes'),
+                    (context, state) => const ShoppingListScreen(
+                      appBarActions: [ActiveProfileChip()],
                     ),
               ),
             ],
@@ -271,68 +268,6 @@ class _MainAppShell extends StatelessWidget {
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book),
             label: 'Recetas',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MilestonePlaceholderScreen extends StatelessWidget {
-  const _MilestonePlaceholderScreen({
-    required this.title,
-    required this.icon,
-    required this.heading,
-    required this.description,
-    required this.onGoToRecipes,
-  });
-
-  final String title;
-  final IconData icon;
-  final String heading;
-  final String description;
-  final VoidCallback onGoToRecipes;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(title), actions: const [ActiveProfileChip()]),
-      body: Column(
-        children: [
-          const SyncStatusBanner(),
-          Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 56, color: theme.colorScheme.primary),
-                    const SizedBox(height: 16),
-                    Text(
-                      heading,
-                      style: theme.textTheme.titleLarge,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      description,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    OutlinedButton.icon(
-                      onPressed: onGoToRecipes,
-                      icon: const Icon(Icons.menu_book_outlined),
-                      label: const Text('Ir a Recetas'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ),
         ],
       ),

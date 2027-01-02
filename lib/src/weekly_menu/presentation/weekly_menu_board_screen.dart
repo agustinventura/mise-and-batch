@@ -8,6 +8,7 @@ import 'package:mise_and_batch/src/recipes/domain/recipe_ids.dart';
 import 'package:mise_and_batch/src/shared/domain/app_failure.dart';
 import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
+import 'package:mise_and_batch/src/shared/presentation/failure_message_formatter.dart';
 import 'package:mise_and_batch/src/shared/presentation/sync_status_banner.dart';
 import 'package:mise_and_batch/src/weekly_menu/domain/active_weekly_menu.dart';
 import 'package:mise_and_batch/src/weekly_menu/domain/dish_assignment.dart';
@@ -24,10 +25,12 @@ class WeeklyMenuBoardScreen extends ConsumerStatefulWidget {
     super.key,
     this.appBarActions = const [],
     this.onGoToRecipes,
+    this.onShoppingListGenerated,
   });
 
   final List<Widget> appBarActions;
   final VoidCallback? onGoToRecipes;
+  final VoidCallback? onShoppingListGenerated;
 
   @override
   ConsumerState<WeeklyMenuBoardScreen> createState() =>
@@ -40,6 +43,7 @@ class _WeeklyMenuBoardScreenState extends ConsumerState<WeeklyMenuBoardScreen> {
   };
   final Set<AssignmentId> _removingAssignmentIds = {};
   DayOfWeek _selectedDay = DayOfWeek.monday;
+  bool _isRunningCycleAction = false;
 
   void _scrollToDay(DayOfWeek day) {
     setState(() {
@@ -111,11 +115,130 @@ class _WeeklyMenuBoardScreenState extends ConsumerState<WeeklyMenuBoardScreen> {
     }
   }
 
+  Future<void> _generateShoppingList() async {
+    if (_isRunningCycleAction) {
+      return;
+    }
+
+    setState(() {
+      _isRunningCycleAction = true;
+    });
+
+    final householdId = ref.read(weeklyMenuHouseholdIdProvider);
+    final result = await ref
+        .read(weeklyMenuCyclePortProvider)
+        .generateShoppingList(householdId);
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _isRunningCycleAction = false;
+    });
+
+    switch (result) {
+      case Success<Unit, InfrastructureFailure>():
+        widget.onShoppingListGenerated?.call();
+      case Failure<Unit, InfrastructureFailure>(error: final failure):
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(formatInfrastructureFailureMessage(failure)),
+            action: SnackBarAction(
+              label: 'Reintentar',
+              onPressed: () => unawaited(_generateShoppingList()),
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> _confirmAndStartNewMenu() async {
+    if (_isRunningCycleAction) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            key: const ValueKey('confirm_new_menu_dialog'),
+            title: const Text('Nuevo menú semanal'),
+            content: const Text(
+              '¿Empezar un nuevo menú semanal? Se vaciarán todos los platos '
+              'del tablero y se eliminarán de la lista solo los productos ya '
+              'comprados. Los productos pendientes se conservarán.',
+            ),
+            actions: [
+              TextButton(
+                key: const ValueKey('cancel_new_menu_button'),
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                key: const ValueKey('confirm_new_menu_button'),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Confirmar'),
+              ),
+            ],
+          ),
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    await _executeStartNewMenu();
+  }
+
+  Future<void> _executeStartNewMenu() async {
+    if (_isRunningCycleAction) {
+      return;
+    }
+
+    setState(() {
+      _isRunningCycleAction = true;
+    });
+
+    final householdId = ref.read(weeklyMenuHouseholdIdProvider);
+    final result = await ref
+        .read(weeklyMenuCyclePortProvider)
+        .startNewWeeklyMenu(householdId);
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _isRunningCycleAction = false;
+    });
+
+    if (result case Failure<Unit, InfrastructureFailure>(
+      error: final failure,
+    )) {
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(formatInfrastructureFailureMessage(failure)),
+          action: SnackBarAction(
+            label: 'Reintentar',
+            onPressed: () => unawaited(_executeStartNewMenu()),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final menuAsync = ref.watch(activeWeeklyMenuStreamProvider);
     final householdAsync = ref.watch(weeklyMenuHouseholdStreamProvider);
     final recipesAsync = ref.watch(weeklyMenuRecipesStreamProvider);
+    final hasGeneratedMenuItems =
+        ref.watch(hasGeneratedMenuItemsStreamProvider).valueOrNull ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -132,6 +255,12 @@ class _WeeklyMenuBoardScreenState extends ConsumerState<WeeklyMenuBoardScreen> {
               householdAsync: householdAsync,
               recipesAsync: recipesAsync,
             ),
+          ),
+          _CycleActionsBar(
+            hasGeneratedMenuItems: hasGeneratedMenuItems,
+            isBusy: _isRunningCycleAction,
+            onStartNewMenu: () => unawaited(_confirmAndStartNewMenu()),
+            onGenerateList: () => unawaited(_generateShoppingList()),
           ),
         ],
       ),
@@ -291,6 +420,71 @@ class _DaySection extends StatelessWidget {
               onRemoveAssignment: onRemoveAssignment,
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _CycleActionsBar extends StatelessWidget {
+  const _CycleActionsBar({
+    required this.hasGeneratedMenuItems,
+    required this.isBusy,
+    required this.onStartNewMenu,
+    required this.onGenerateList,
+  });
+
+  final bool hasGeneratedMenuItems;
+  final bool isBusy;
+  final VoidCallback onStartNewMenu;
+  final VoidCallback onGenerateList;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: colorScheme.surface,
+      elevation: 2,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('start_new_menu_button'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: isBusy ? null : onStartNewMenu,
+                icon: const Icon(Icons.restart_alt),
+                label: const Text('Nuevo menú'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                key: const ValueKey('generate_shopping_list_button'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: isBusy ? null : onGenerateList,
+                icon:
+                    isBusy
+                        ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                        : const Icon(Icons.shopping_cart_checkout),
+                label: Text(
+                  hasGeneratedMenuItems ? 'Regenerar lista' : 'Generar lista',
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

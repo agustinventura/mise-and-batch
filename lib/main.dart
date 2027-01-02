@@ -19,6 +19,10 @@ import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_lo
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/uuid_id_generator.dart';
 import 'package:mise_and_batch/src/shared/presentation/failure_message_formatter.dart';
+import 'package:mise_and_batch/src/shopping_list/application/generate_shopping_list_use_case.dart';
+import 'package:mise_and_batch/src/shopping_list/application/shopping_list_weekly_menu_cycle_adapter.dart';
+import 'package:mise_and_batch/src/shopping_list/application/start_new_weekly_menu_use_case.dart';
+import 'package:mise_and_batch/src/shopping_list/infrastructure/supabase_shopping_list_repository.dart';
 import 'package:mise_and_batch/src/weekly_menu/infrastructure/supabase_weekly_menu_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -69,6 +73,8 @@ class _BootstrapHostState extends State<_BootstrapHost> {
   SharedPreferencesActiveProfileStore? _activeProfileStore;
   SupabaseRecipeRepository? _recipeRepository;
   SupabaseWeeklyMenuRepository? _weeklyMenuRepository;
+  SupabaseShoppingListRepository? _shoppingListRepository;
+  ShoppingListWeeklyMenuCycleAdapter? _weeklyMenuCycleAdapter;
 
   bool _isLoading = true;
   bool _isReady = false;
@@ -141,6 +147,23 @@ class _BootstrapHostState extends State<_BootstrapHost> {
               syncStatusController: _syncStatusController,
               logger: widget.logger,
             );
+            _shoppingListRepository ??= SupabaseShoppingListRepository(
+              client: client,
+              syncStatusController: _syncStatusController,
+              logger: widget.logger,
+            );
+            _weeklyMenuCycleAdapter ??= ShoppingListWeeklyMenuCycleAdapter(
+              shoppingListRepository: _shoppingListRepository!,
+              generateShoppingListUseCase: GenerateShoppingListUseCase(
+                weeklyMenuRepository: _weeklyMenuRepository!,
+                recipeRepository: _recipeRepository!,
+                shoppingListRepository: _shoppingListRepository!,
+                idGenerator: _idGenerator,
+              ),
+              startNewWeeklyMenuUseCase: StartNewWeeklyMenuUseCase(
+                shoppingListRepository: _shoppingListRepository!,
+              ),
+            );
             setState(() {
               _isLoading = false;
               _isReady = true;
@@ -164,7 +187,9 @@ class _BootstrapHostState extends State<_BootstrapHost> {
         _householdRepository != null &&
         _activeProfileStore != null &&
         _recipeRepository != null &&
-        _weeklyMenuRepository != null) {
+        _weeklyMenuRepository != null &&
+        _shoppingListRepository != null &&
+        _weeklyMenuCycleAdapter != null) {
       return ProviderScope(
         overrides: buildProductionOverrides(
           householdId: _householdId!,
@@ -176,6 +201,8 @@ class _BootstrapHostState extends State<_BootstrapHost> {
           recipeRepository: _recipeRepository!,
           recipeUsageQuery: _weeklyMenuRepository!,
           weeklyMenuRepository: _weeklyMenuRepository!,
+          shoppingListRepository: _shoppingListRepository!,
+          weeklyMenuCyclePort: _weeklyMenuCycleAdapter!,
         ),
         child: MiseAndBatchApp(
           onRouterCreated:

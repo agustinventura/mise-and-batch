@@ -15,11 +15,15 @@ import 'package:mise_and_batch/src/shared/application/ports/sync_status_port.dar
 import 'package:mise_and_batch/src/shared/domain/canonical_unit.dart';
 import 'package:mise_and_batch/src/shared/domain/meal_slot_type.dart';
 import 'package:mise_and_batch/src/shared/domain/result.dart';
+import 'package:mise_and_batch/src/shopping_list/application/generate_shopping_list_use_case.dart';
+import 'package:mise_and_batch/src/shopping_list/application/shopping_list_weekly_menu_cycle_adapter.dart';
+import 'package:mise_and_batch/src/shopping_list/application/start_new_weekly_menu_use_case.dart';
 
 import '../../helpers/fakes/fake_active_profile_store.dart';
 import '../../helpers/fakes/fake_diagnostic_logger.dart';
 import '../../helpers/fakes/fake_household_repository.dart';
 import '../../helpers/fakes/fake_recipe_repository.dart';
+import '../../helpers/fakes/fake_shopping_list_repository.dart';
 import '../../helpers/fakes/fake_sync_status_port.dart';
 import '../../helpers/fakes/fake_weekly_menu_repository.dart';
 import '../../helpers/fakes/sequential_id_generator.dart';
@@ -39,6 +43,41 @@ Household _buildHousehold() => Household(
   ],
 );
 
+List<Override> _buildTestOverrides({
+  required FakeHouseholdRepository householdRepo,
+  required FakeActiveProfileStore profileStore,
+  required FakeRecipeRepository recipeRepo,
+  required FakeWeeklyMenuRepository weeklyMenuRepo,
+  required FakeShoppingListRepository shoppingListRepo,
+  required FakeSyncStatusPort syncPort,
+}) {
+  final idGenerator = SequentialIdGenerator();
+  return buildProductionOverrides(
+    householdId: _householdId,
+    syncStatusPort: syncPort,
+    logger: FakeDiagnosticLogger(),
+    idGenerator: idGenerator,
+    householdRepository: householdRepo,
+    activeProfileStore: profileStore,
+    recipeRepository: recipeRepo,
+    recipeUsageQuery: weeklyMenuRepo,
+    weeklyMenuRepository: weeklyMenuRepo,
+    shoppingListRepository: shoppingListRepo,
+    weeklyMenuCyclePort: ShoppingListWeeklyMenuCycleAdapter(
+      shoppingListRepository: shoppingListRepo,
+      generateShoppingListUseCase: GenerateShoppingListUseCase(
+        weeklyMenuRepository: weeklyMenuRepo,
+        recipeRepository: recipeRepo,
+        shoppingListRepository: shoppingListRepo,
+        idGenerator: idGenerator,
+      ),
+      startNewWeeklyMenuUseCase: StartNewWeeklyMenuUseCase(
+        shoppingListRepository: shoppingListRepo,
+      ),
+    ),
+  );
+}
+
 void main() {
   testWidgets(
     'CU-01.1: redirige a ProfileSelectScreen, entra a Menú y refleja SyncStatusBanner',
@@ -49,26 +88,27 @@ void main() {
       final profileStore = FakeActiveProfileStore();
       final recipeRepo = FakeRecipeRepository();
       final weeklyMenuRepo = FakeWeeklyMenuRepository();
+      final shoppingListRepo = FakeShoppingListRepository(
+        onResetActiveMenu: weeklyMenuRepo.clearHouseholdMenu,
+      );
       final syncPort = FakeSyncStatusPort();
       addTearDown(() async {
         await householdRepo.dispose();
         await recipeRepo.dispose();
         await weeklyMenuRepo.dispose();
+        await shoppingListRepo.dispose();
         await syncPort.dispose();
       });
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: buildProductionOverrides(
-            householdId: _householdId,
-            syncStatusPort: syncPort,
-            logger: FakeDiagnosticLogger(),
-            idGenerator: SequentialIdGenerator(),
-            householdRepository: householdRepo,
-            activeProfileStore: profileStore,
-            recipeRepository: recipeRepo,
-            recipeUsageQuery: weeklyMenuRepo,
-            weeklyMenuRepository: weeklyMenuRepo,
+          overrides: _buildTestOverrides(
+            householdRepo: householdRepo,
+            profileStore: profileStore,
+            recipeRepo: recipeRepo,
+            weeklyMenuRepo: weeklyMenuRepo,
+            shoppingListRepo: shoppingListRepo,
+            syncPort: syncPort,
           ),
           child: const MiseAndBatchApp(),
         ),
@@ -118,26 +158,27 @@ void main() {
       final profileStore = FakeActiveProfileStore(initialMemberId: _agustinId);
       final recipeRepo = FakeRecipeRepository();
       final weeklyMenuRepo = FakeWeeklyMenuRepository();
+      final shoppingListRepo = FakeShoppingListRepository(
+        onResetActiveMenu: weeklyMenuRepo.clearHouseholdMenu,
+      );
       final syncPort = FakeSyncStatusPort();
       addTearDown(() async {
         await householdRepo.dispose();
         await recipeRepo.dispose();
         await weeklyMenuRepo.dispose();
+        await shoppingListRepo.dispose();
         await syncPort.dispose();
       });
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: buildProductionOverrides(
-            householdId: _householdId,
-            syncStatusPort: syncPort,
-            logger: FakeDiagnosticLogger(),
-            idGenerator: SequentialIdGenerator(),
-            householdRepository: householdRepo,
-            activeProfileStore: profileStore,
-            recipeRepository: recipeRepo,
-            recipeUsageQuery: weeklyMenuRepo,
-            weeklyMenuRepository: weeklyMenuRepo,
+          overrides: _buildTestOverrides(
+            householdRepo: householdRepo,
+            profileStore: profileStore,
+            recipeRepo: recipeRepo,
+            weeklyMenuRepo: weeklyMenuRepo,
+            shoppingListRepo: shoppingListRepo,
+            syncPort: syncPort,
           ),
           child: const MiseAndBatchApp(),
         ),
@@ -149,7 +190,7 @@ void main() {
 
       await tester.tap(find.text('Lista'));
       await tester.pumpAndSettle();
-      expect(find.text('Lista única (Hito 0.3)'), findsOneWidget);
+      expect(find.text('Tu lista está vacía'), findsOneWidget);
 
       await tester.tap(find.text('Recetas'));
       await tester.pumpAndSettle();
@@ -180,26 +221,27 @@ void main() {
       final profileStore = FakeActiveProfileStore(initialMemberId: _agustinId);
       final recipeRepo = FakeRecipeRepository();
       final weeklyMenuRepo = FakeWeeklyMenuRepository();
+      final shoppingListRepo = FakeShoppingListRepository(
+        onResetActiveMenu: weeklyMenuRepo.clearHouseholdMenu,
+      );
       final syncPort = FakeSyncStatusPort();
       addTearDown(() async {
         await householdRepo.dispose();
         await recipeRepo.dispose();
         await weeklyMenuRepo.dispose();
+        await shoppingListRepo.dispose();
         await syncPort.dispose();
       });
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: buildProductionOverrides(
-            householdId: _householdId,
-            syncStatusPort: syncPort,
-            logger: FakeDiagnosticLogger(),
-            idGenerator: SequentialIdGenerator(),
-            householdRepository: householdRepo,
-            activeProfileStore: profileStore,
-            recipeRepository: recipeRepo,
-            recipeUsageQuery: weeklyMenuRepo,
-            weeklyMenuRepository: weeklyMenuRepo,
+          overrides: _buildTestOverrides(
+            householdRepo: householdRepo,
+            profileStore: profileStore,
+            recipeRepo: recipeRepo,
+            weeklyMenuRepo: weeklyMenuRepo,
+            shoppingListRepo: shoppingListRepo,
+            syncPort: syncPort,
           ),
           child: const MiseAndBatchApp(),
         ),
@@ -336,26 +378,27 @@ void main() {
       final profileStore = FakeActiveProfileStore(initialMemberId: _agustinId);
       final recipeRepo = FakeRecipeRepository(initialRecipes: [seededRecipe]);
       final weeklyMenuRepo = FakeWeeklyMenuRepository();
+      final shoppingListRepo = FakeShoppingListRepository(
+        onResetActiveMenu: weeklyMenuRepo.clearHouseholdMenu,
+      );
       final syncPort = FakeSyncStatusPort();
       addTearDown(() async {
         await householdRepo.dispose();
         await recipeRepo.dispose();
         await weeklyMenuRepo.dispose();
+        await shoppingListRepo.dispose();
         await syncPort.dispose();
       });
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: buildProductionOverrides(
-            householdId: _householdId,
-            syncStatusPort: syncPort,
-            logger: FakeDiagnosticLogger(),
-            idGenerator: SequentialIdGenerator(),
-            householdRepository: householdRepo,
-            activeProfileStore: profileStore,
-            recipeRepository: recipeRepo,
-            recipeUsageQuery: weeklyMenuRepo,
-            weeklyMenuRepository: weeklyMenuRepo,
+          overrides: _buildTestOverrides(
+            householdRepo: householdRepo,
+            profileStore: profileStore,
+            recipeRepo: recipeRepo,
+            weeklyMenuRepo: weeklyMenuRepo,
+            shoppingListRepo: shoppingListRepo,
+            syncPort: syncPort,
           ),
           child: const MiseAndBatchApp(),
         ),
@@ -431,6 +474,112 @@ void main() {
       );
       expect(editButtonUnlocked.onPressed, isNotNull);
       expect(deleteButtonUnlocked.onPressed, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'flujo completo Hito 0.3 en Shell: Menú -> Generar lista -> Libre + ajuste + tachado -> Nuevo menú',
+    (tester) async {
+      final riceRecipe =
+          (Recipe.create(
+                    id: const RecipeId('rec-arroz'),
+                    householdId: _householdId,
+                    title: 'Arroz caldoso',
+                    mealSlots: const {MealSlotType.lunch},
+                    ingredients: const [
+                      RecipeIngredientInput(
+                        name: 'Arroz',
+                        unit: CanonicalUnit.kilograms,
+                        rawQuantity: '1,2',
+                      ),
+                    ],
+                    ingredientIdBuilder:
+                        (i) => RecipeIngredientId('rec-arroz-ing-$i'),
+                    createdAt: DateTime.utc(2026, 12, 31),
+                  )
+                  as Success<Recipe, RecipeFailure>)
+              .value;
+
+      final householdRepo = FakeHouseholdRepository(
+        initialHouseholds: [_buildHousehold()],
+      );
+      final profileStore = FakeActiveProfileStore(initialMemberId: _agustinId);
+      final recipeRepo = FakeRecipeRepository(initialRecipes: [riceRecipe]);
+      final weeklyMenuRepo = FakeWeeklyMenuRepository();
+      final shoppingListRepo = FakeShoppingListRepository(
+        onResetActiveMenu: weeklyMenuRepo.clearHouseholdMenu,
+      );
+      final syncPort = FakeSyncStatusPort();
+      addTearDown(() async {
+        await householdRepo.dispose();
+        await recipeRepo.dispose();
+        await weeklyMenuRepo.dispose();
+        await shoppingListRepo.dispose();
+        await syncPort.dispose();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _buildTestOverrides(
+            householdRepo: householdRepo,
+            profileStore: profileStore,
+            recipeRepo: recipeRepo,
+            weeklyMenuRepo: weeklyMenuRepo,
+            shoppingListRepo: shoppingListRepo,
+            syncPort: syncPort,
+          ),
+          child: const MiseAndBatchApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Asignar Arroz caldoso a Lunes — Almuerzo
+      await tester.tap(find.byKey(const ValueKey('add_dish_1_almuerzo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Arroz caldoso'));
+      await tester.pumpAndSettle();
+      final confirmAdd = find.text('Añadir al hueco');
+      await tester.ensureVisible(confirmAdd);
+      await tester.tap(confirmAdd);
+      await tester.pumpAndSettle();
+
+      // Generar lista -> navega automáticamente a /shopping-list
+      await tester.tap(
+        find.byKey(const ValueKey('generate_shopping_list_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Lista de la compra'), findsOneWidget);
+      expect(find.text('1,2 kilos'), findsOneWidget);
+
+      // Añadir ítem libre y tachar Arroz
+      await tester.enterText(
+        find.byKey(const ValueKey('free_item_input')),
+        'Papel higiénico',
+      );
+      await tester.tap(find.byKey(const ValueKey('add_free_item_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pendientes (2)'), findsOneWidget);
+
+      await tester.tap(find.text('Arroz'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pendientes (1)'), findsOneWidget);
+      expect(find.text('Comprados (1)'), findsOneWidget);
+
+      // Volver a Menú -> Nuevo menú -> Confirmar
+      await tester.tap(find.text('Menú'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('start_new_menu_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm_new_menu_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Arroz caldoso'), findsNothing);
+
+      // En Lista solo queda el pendiente libre
+      await tester.tap(find.text('Lista'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pendientes (1)'), findsOneWidget);
+      expect(find.text('Papel higiénico'), findsOneWidget);
+      expect(find.text('Arroz'), findsNothing);
     },
   );
 

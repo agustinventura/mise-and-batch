@@ -13,6 +13,10 @@ import 'package:mise_and_batch/src/shared/domain/result.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/developer_diagnostic_logger.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/supabase_sync_status_controller.dart';
 import 'package:mise_and_batch/src/shared/infrastructure/uuid_id_generator.dart';
+import 'package:mise_and_batch/src/shopping_list/application/generate_shopping_list_use_case.dart';
+import 'package:mise_and_batch/src/shopping_list/application/shopping_list_weekly_menu_cycle_adapter.dart';
+import 'package:mise_and_batch/src/shopping_list/application/start_new_weekly_menu_use_case.dart';
+import 'package:mise_and_batch/src/shopping_list/infrastructure/supabase_shopping_list_repository.dart';
 import 'package:mise_and_batch/src/weekly_menu/infrastructure/supabase_weekly_menu_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -70,7 +74,18 @@ void main() {
 
     final syncController = SupabaseSyncStatusController();
     addTearDown(syncController.dispose);
+    final idGenerator = const UuidIdGenerator();
+    final recipeRepository = SupabaseRecipeRepository(
+      client: client,
+      syncStatusController: syncController,
+      logger: logger,
+    );
     final weeklyMenuRepository = SupabaseWeeklyMenuRepository(
+      client: client,
+      syncStatusController: syncController,
+      logger: logger,
+    );
+    final shoppingListRepository = SupabaseShoppingListRepository(
       client: client,
       syncStatusController: syncController,
       logger: logger,
@@ -82,7 +97,7 @@ void main() {
           householdId: householdId,
           syncStatusPort: syncController,
           logger: logger,
-          idGenerator: const UuidIdGenerator(),
+          idGenerator: idGenerator,
           householdRepository: SupabaseHouseholdRepository(
             client: client,
             syncStatusController: syncController,
@@ -92,13 +107,22 @@ void main() {
             preferences: preferences,
             logger: logger,
           ),
-          recipeRepository: SupabaseRecipeRepository(
-            client: client,
-            syncStatusController: syncController,
-            logger: logger,
-          ),
+          recipeRepository: recipeRepository,
           recipeUsageQuery: weeklyMenuRepository,
           weeklyMenuRepository: weeklyMenuRepository,
+          shoppingListRepository: shoppingListRepository,
+          weeklyMenuCyclePort: ShoppingListWeeklyMenuCycleAdapter(
+            shoppingListRepository: shoppingListRepository,
+            generateShoppingListUseCase: GenerateShoppingListUseCase(
+              weeklyMenuRepository: weeklyMenuRepository,
+              recipeRepository: recipeRepository,
+              shoppingListRepository: shoppingListRepository,
+              idGenerator: idGenerator,
+            ),
+            startNewWeeklyMenuUseCase: StartNewWeeklyMenuUseCase(
+              shoppingListRepository: shoppingListRepository,
+            ),
+          ),
         ),
         child: const MiseAndBatchApp(),
       ),

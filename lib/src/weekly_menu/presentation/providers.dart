@@ -6,6 +6,7 @@ import 'package:mise_and_batch/src/recipes/application/ports/recipe_repository_p
 import 'package:mise_and_batch/src/recipes/domain/recipe.dart';
 import 'package:mise_and_batch/src/shared/presentation/providers.dart';
 import 'package:mise_and_batch/src/weekly_menu/application/assign_dish_to_slot_use_case.dart';
+import 'package:mise_and_batch/src/weekly_menu/application/ports/weekly_menu_cycle_port.dart';
 import 'package:mise_and_batch/src/weekly_menu/application/ports/weekly_menu_repository_port.dart';
 import 'package:mise_and_batch/src/weekly_menu/application/remove_dish_assignment_use_case.dart';
 import 'package:mise_and_batch/src/weekly_menu/domain/active_weekly_menu.dart';
@@ -23,6 +24,17 @@ final weeklyMenuRepositoryPortProvider = Provider<WeeklyMenuRepositoryPort>(
         'Override weeklyMenuRepositoryPortProvider in root',
       ),
 );
+
+final weeklyMenuCyclePortProvider = Provider<WeeklyMenuCyclePort>(
+  (ref) =>
+      throw UnimplementedError('Override weeklyMenuCyclePortProvider in root'),
+);
+
+final hasGeneratedMenuItemsStreamProvider = StreamProvider<bool>((ref) {
+  final householdId = ref.watch(weeklyMenuHouseholdIdProvider);
+  final cyclePort = ref.watch(weeklyMenuCyclePortProvider);
+  return cyclePort.watchHasGeneratedMenuItems(householdId);
+});
 
 final weeklyMenuHouseholdRepositoryPortProvider =
     Provider<HouseholdRepositoryPort>(

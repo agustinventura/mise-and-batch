@@ -23,6 +23,7 @@ import 'package:mise_and_batch/src/weekly_menu/presentation/weekly_menu_board_sc
 import '../../helpers/fakes/fake_household_repository.dart';
 import '../../helpers/fakes/fake_recipe_repository.dart';
 import '../../helpers/fakes/fake_sync_status_port.dart';
+import '../../helpers/fakes/fake_weekly_menu_cycle_port.dart';
 import '../../helpers/fakes/fake_weekly_menu_repository.dart';
 import '../../helpers/fakes/sequential_id_generator.dart';
 
@@ -102,8 +103,14 @@ Future<void> _pumpBoard(
   required FakeRecipeRepository recipeRepo,
   required FakeWeeklyMenuRepository menuRepo,
   required FakeSyncStatusPort syncStatus,
+  FakeWeeklyMenuCyclePort? cyclePort,
   VoidCallback? onGoToRecipes,
+  VoidCallback? onShoppingListGenerated,
 }) async {
+  final effectiveCyclePort = cyclePort ?? FakeWeeklyMenuCyclePort();
+  if (cyclePort == null) {
+    addTearDown(effectiveCyclePort.dispose);
+  }
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -113,11 +120,15 @@ Future<void> _pumpBoard(
         ),
         weeklyMenuRecipeRepositoryPortProvider.overrideWithValue(recipeRepo),
         weeklyMenuRepositoryPortProvider.overrideWithValue(menuRepo),
+        weeklyMenuCyclePortProvider.overrideWithValue(effectiveCyclePort),
         syncStatusPortProvider.overrideWithValue(syncStatus),
         idGeneratorPortProvider.overrideWithValue(SequentialIdGenerator()),
       ],
       child: MaterialApp(
-        home: WeeklyMenuBoardScreen(onGoToRecipes: onGoToRecipes),
+        home: WeeklyMenuBoardScreen(
+          onGoToRecipes: onGoToRecipes,
+          onShoppingListGenerated: onShoppingListGenerated,
+        ),
       ),
     ),
   );
@@ -711,6 +722,76 @@ void main() {
       await tester.tap(find.text('Ir a Recetas'));
       await tester.pumpAndSettle();
       expect(wentToRecipes, isTrue);
+    },
+  );
+
+  testWidgets(
+    'CU-06 / CU-09: alterna Generar/Regenerar lista, cancela y confirma Nuevo menú y reintenta ante fallo de red',
+    (tester) async {
+      final householdRepo = FakeHouseholdRepository(
+        initialHouseholds: [_buildHousehold()],
+      );
+      final recipeRepo = FakeRecipeRepository();
+      final menuRepo = FakeWeeklyMenuRepository();
+      final syncStatus = FakeSyncStatusPort();
+      final cyclePort = FakeWeeklyMenuCyclePort();
+      addTearDown(() async {
+        await householdRepo.dispose();
+        await recipeRepo.dispose();
+        await menuRepo.dispose();
+        await syncStatus.dispose();
+        await cyclePort.dispose();
+      });
+
+      var generatedCallbacks = 0;
+      await _pumpBoard(
+        tester,
+        householdRepo: householdRepo,
+        recipeRepo: recipeRepo,
+        menuRepo: menuRepo,
+        syncStatus: syncStatus,
+        cyclePort: cyclePort,
+        onShoppingListGenerated: () => generatedCallbacks++,
+      );
+
+      expect(find.text('Generar lista'), findsOneWidget);
+
+      // Fallo de red al generar -> SnackBar con Reintentar
+      cyclePort.nextFailure = const NetworkUnavailable();
+      await tester.tap(
+        find.byKey(const ValueKey('generate_shopping_list_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Sin conexión. Comprueba tu cobertura e inténtalo de nuevo.'),
+        findsOneWidget,
+      );
+      expect(generatedCallbacks, 0);
+
+      // Reintentar con éxito -> cambia etiqueta a Regenerar lista y dispara callback
+      cyclePort.nextFailure = null;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(generatedCallbacks, 1);
+      expect(find.text('Regenerar lista'), findsOneWidget);
+
+      // CU-09.1: abrir diálogo Nuevo menú y cancelar
+      await tester.tap(find.byKey(const ValueKey('start_new_menu_button')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('confirm_new_menu_dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('cancel_new_menu_button')));
+      await tester.pumpAndSettle();
+      expect(cyclePort.startNewMenuCalls, isEmpty);
+
+      // CU-09.2: abrir diálogo Nuevo menú y confirmar
+      await tester.tap(find.byKey(const ValueKey('start_new_menu_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm_new_menu_button')));
+      await tester.pumpAndSettle();
+      expect(cyclePort.startNewMenuCalls, [_householdId]);
     },
   );
 }
